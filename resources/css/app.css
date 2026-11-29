@@ -764,3 +764,62 @@ html {
     display: block;
     margin: 0.375rem 0;
 }
+
+/* ─── Desktop mode (BRAI-467) ─────────────────────────────────────────────
+   Inside Brainitive Desktop (`html.desktop`, set by lib/desktop.ts `markDesktopMode`) the web app
+   should feel like a native window, not a web page. */
+
+/* web chrome the shell offers natively: search field (⌘K), Capture (global shortcut), theme */
+html.desktop [data-desktop-hide] {
+  display: none !important;
+}
+/* the search field is gone: keep the icon so search stays one click away */
+html.desktop .desktop-search-icon {
+  display: inline-flex;
+}
+
+/* the window doesn't rubber-band as a whole; scroll areas inside still do */
+html.desktop,
+html.desktop body {
+  overscroll-behavior: none;
+}
+
+/* interface text isn't selectable (content, inputs and editors still are) */
+html.desktop :is(header, nav, [data-sidebar], button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], label, th) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+html.desktop :is(input, textarea, [contenteditable="true"], [contenteditable="true"] *) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* native controls use the arrow, not the hand; links in content keep the hand */
+html.desktop :is(button, [role="button"], [role="tab"], [role="menuitem"], [role="option"], summary, select, [data-sidebar] a) {
+  cursor: default;
+}
+
+/* Glass sidebar: the desktop shell (macOS, user agent `BrainitiveGlass/1`) draws the system's
+   sidebar material behind a transparent page. Only pages with the app sidebar let it through;
+   the content area (SidebarInset, bg-background) stays solid. */
+/* only while the web theme matches the system appearance (the glass follows the system) */
+@media (prefers-color-scheme: light) {
+  html.desktop-glass:not(.dark):has([data-sidebar="sidebar"]),
+  html.desktop-glass:not(.dark):has([data-sidebar="sidebar"]) body {
+    background: transparent;
+  }
+  html.desktop-glass:not(.dark) [data-sidebar="sidebar"] {
+    background: transparent;
+    --sidebar-accent: 0 0% 0% / 0.07;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  html.desktop-glass.dark:has([data-sidebar="sidebar"]),
+  html.desktop-glass.dark:has([data-sidebar="sidebar"]) body {
+    background: transparent;
+  }
+  html.desktop-glass.dark [data-sidebar="sidebar"] {
+    background: transparent;
+    --sidebar-accent: 0 0% 100% / 0.09;
+  }
+}

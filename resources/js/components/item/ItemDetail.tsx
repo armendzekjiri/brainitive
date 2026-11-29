@@ -44,6 +44,7 @@ import { LiveAvatarStack } from '@/components/live/LiveAvatars';
 import { useLiveItemDescription } from '@/components/item/useLiveItemDescription';
 import { describeLiveFailure } from '@/components/editor/collab/shared';
 import type { PageProps } from '@/types';
+import { canQuickLook, desktop } from '@/lib/desktop';
 
 // ── Minimal item shape used by the "Link issue" picker ───────────────────────
 export type ProjectItemLite = {
@@ -1486,6 +1487,13 @@ export function ItemDetailMain({ d, className }: { d: ItemDetail; className?: st
                             const { Icon, colorClass } = getFileIconByName(attachment.original_filename || attachment.filename || '');
                             const previewType = getFilePreviewType(attachment.original_filename || attachment.filename || '');
                             const canPreview = previewType !== 'other';
+                            // desktop app on macOS: Quick Look first, for every file type (BRAI-467)
+                            const openPreview = async () => {
+                                const url = attachment.url ?? '';
+                                if (await desktop.quickLook(url, attachment.original_filename)) return;
+                                if (canPreview) setFilePreview({ url, title: attachment.original_filename ?? '', previewType });
+                                else window.open(url, '_blank', 'noopener');
+                            };
                             return (
                                 <div key={attachment.id} className="flex items-center gap-3 px-3 py-2 rounded-lg group hover:bg-muted/80 transition-colors -mx-1">
                                     {previewType === 'image' ? (
@@ -1504,9 +1512,9 @@ export function ItemDetailMain({ d, className }: { d: ItemDetail; className?: st
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        {canPreview && (
+                                        {(canPreview || canQuickLook()) && (
                                             <Button variant="ghost" size="icon" className="size-7" title="Preview"
-                                                onClick={() => setFilePreview({ url: attachment.url ?? '', title: attachment.original_filename ?? '', previewType })}>
+                                                onClick={() => void openPreview()}>
                                                 <Eye className="size-3.5" />
                                             </Button>
                                         )}

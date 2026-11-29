@@ -8,7 +8,8 @@
  * Contract with the shell (keep in sync with the desktop repo):
  * - IPC via `window.__TAURI_INTERNALS__.invoke(cmd, args)`, these commands only:
  *   `brainitive_notify {title, body, url?}`, `brainitive_set_badge {count}`,
- *   `brainitive_open_external {url}`, `brainitive_sign_out {}` (after the web sign-out).
+ *   `brainitive_open_external {url}`, `brainitive_sign_out {}` (after the web sign-out),
+ *   `brainitive_quick_look {url, name}` (macOS Quick Look, returns true when shown).
  * - The shell appends ` BrainitiveDesktop/<version>` to the user agent.
  * - The server shares `desktopMinVersion` (Inertia prop, config app-api.min_versions.desktop).
  */
@@ -51,6 +52,38 @@ export function desktopVersion(): string | null {
 /** Running inside Brainitive Desktop (user-agent mark or the Tauri bridge). */
 export function isDesktop(): boolean {
     return desktopVersion() !== null || invoker() !== null;
+}
+
+/** The OS the desktop app runs on, from the user agent (null in a browser). */
+export function desktopPlatform(): 'macos' | 'windows' | 'linux' | null {
+    if (!isDesktop()) return null;
+    const ua = navigator.userAgent;
+    if (/Macintosh|Mac OS X/.test(ua)) return 'macos';
+    if (/Windows/.test(ua)) return 'windows';
+    return 'linux';
+}
+
+/**
+ * Desktop mode (BRAI-467): `desktop` + `desktop-<os>` on <html>, set once before the first render
+ * (app.tsx). The CSS under `html.desktop` makes the web app feel like a native window (no
+ * selectable chrome, arrow cursor, no page rubber-band) and `[data-desktop-hide]` drops web
+ * chrome the shell already offers natively (search field → ⌘K, Capture → global shortcut, theme
+ * → follows the system / View menu).
+ */
+export function markDesktopMode(): void {
+    if (typeof document === 'undefined') return;
+    const platform = desktopPlatform();
+    if (!platform) return;
+    document.documentElement.classList.add('desktop', `desktop-${platform}`);
+    // the shell draws the system's sidebar material behind a transparent page (macOS, BRAI-467)
+    if (/\bBrainitiveGlass\/1\b/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('desktop-glass');
+    }
+}
+
+/** Quick Look is there for every file type (macOS desktop app): show "Preview" on all files. */
+export function canQuickLook(): boolean {
+    return desktopPlatform() === 'macos';
 }
 
 /** -1 / 0 / 1 for "1.2.3"-style versions (pre-release suffixes are ignored). */
@@ -106,6 +139,22 @@ export const desktop = {
      */
     signOut(): Promise<boolean> {
         return call('brainitive_sign_out', {});
+    },
+
+    /**
+     * "Preview" of a file of this server in macOS Quick Look (BRAI-467). True when the desktop app
+     * showed it; false in a browser, on Windows / Linux, in an older app or on an error — then the
+     * caller shows its own viewer.
+     */
+    async quickLook(url: string, name?: string): Promise<boolean> {
+        const invoke = invoker();
+        const href = sameOriginUrl(url);
+        if (!invoke || !href) return false;
+        try {
+            return (await invoke('brainitive_quick_look', { url: href, name: name ?? null })) === true;
+        } catch {
+            return false;
+        }
     },
 
     /** Open a link in the system browser (desktop) or a new tab (browser). http(s) and mailto only. */

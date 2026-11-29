@@ -9,8 +9,12 @@ import { createRoot } from 'react-dom/client';
 import { AnalyticsConsentNotice } from './components/legal/AnalyticsConsent';
 import { initAnalytics } from './lib/analytics/tracker';
 import { watchOfflineSession } from './lib/offline/session';
+import { markDesktopMode } from './lib/desktop';
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+// Inside Brainitive Desktop: native-feel CSS + no duplicated web chrome (BRAI-467)
+markDesktopMode();
+
+const appName = import.meta.env.VITE_APP_NAME || 'Brainitive';
 
 // Offline mode (BRAI-82): per account and device; cleared on sign-out / another account
 watchOfflineSession();
