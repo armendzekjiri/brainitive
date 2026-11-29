@@ -534,7 +534,7 @@ const TOUR = [
         label: 'Docs & wiki',
         icon: FileText,
         title: 'Write it down in calm, focused docs',
-        points: ['Floating toolbar and slash commands', 'Drafts stay private until you publish', 'Every version kept — restore any time'],
+        points: ['Floating toolbar and slash commands', 'Focus mode — only your words while you type', 'Every version kept — restore any time'],
         image: '/images/screenshots/docs.jpg',
         imageDark: '/images/screenshots/docs-dark.jpg',
     },
@@ -779,6 +779,8 @@ function DesktopSection() {
         { icon: Timer, title: 'My Day and timer in the menu bar', text: 'See what is on your plate today, check things off and start or stop the timer without opening a browser tab.' },
         { icon: WifiOff, title: 'Captures work offline', text: 'No connection on the train? Your captures wait on your computer and arrive when you are back online.' },
         { icon: Globe, title: 'Cloud or self-hosted', text: 'Enter your server address once and sign in through your browser, like the extension and the CLI.' },
+        { icon: Search, title: 'Feels like a real app', text: 'Native menus, ⌘F to find on a page and, on macOS, a see-through glass sidebar.' },
+        { icon: Eye, title: 'Quick Look for files', text: 'On macOS, Preview opens any attachment in Quick Look — Word, Excel, PDF and more.' },
     ];
 
     return (

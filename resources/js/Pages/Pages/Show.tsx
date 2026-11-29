@@ -258,7 +258,8 @@ function PageIconPicker({ value, onChange }: { value: string; onChange: (val: st
     );
 }
 
-const PAGE_TITLE_CLASS = 'text-[2.25rem] font-bold leading-[1.2] tracking-[-0.02em] md:text-[2.5rem]';
+// `doc-title`: same typeface + text colour as the body (resources/css/app.css, BRAI-466)
+const PAGE_TITLE_CLASS = 'doc-title text-[2.25rem] font-bold leading-[1.2] md:text-[2.5rem]';
 
 // Page title — edited in place like Outline; Enter jumps into the body
 function PageTitleInput({
@@ -732,6 +733,39 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
     // Confluence-style editing: never-published pages open in the editor; published pages
     // open for reading and collect edits in a shared draft until "Update"
     const [isEditing, setIsEditing] = useState(() => can.update && page.status === 'draft');
+
+    // Focus mode (BRAI-466, like Outline): typing in the body fades the header bar; moving the
+    // mouse brings it back. Only while editing, and only for keys that write.
+    const [focusMode, setFocusMode] = useState(false);
+    const focusModeRef = useRef(false);
+    const setFocus = useCallback((on: boolean) => {
+        if (focusModeRef.current === on) return;
+        focusModeRef.current = on;
+        setFocusMode(on);
+    }, []);
+    useEffect(() => {
+        if (!isEditing) {
+            setFocus(false);
+            return;
+        }
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.metaKey || e.ctrlKey || e.altKey) return;
+            if (e.key.length !== 1 && e.key !== 'Enter' && e.key !== 'Backspace') return;
+            if (!(e.target instanceof Element) || !e.target.closest('.lexical-doc')) return;
+            setFocus(true);
+        };
+        const onMouseMove = (e: MouseEvent) => {
+            // ignore the synthetic zero-distance moves some browsers fire while typing
+            if (e.movementX !== 0 || e.movementY !== 0) setFocus(false);
+        };
+        window.addEventListener('keydown', onKeyDown, true);
+        window.addEventListener('mousemove', onMouseMove);
+        return () => {
+            window.removeEventListener('keydown', onKeyDown, true);
+            window.removeEventListener('mousemove', onMouseMove);
+        };
+    }, [isEditing, setFocus]);
+
     const [hasDraft, setHasDraft] = useState(isPublished && !!page.draft_updated_at);
     const [draftEditor, setDraftEditor] = useState(page.draft_editor ?? null);
     const [draftUpdatedAt, setDraftUpdatedAt] = useState(page.draft_updated_at ?? null);
@@ -1254,7 +1288,11 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
             <div className="h-full flex flex-col bg-card">
 
                 {/* Breadcrumb bar — always visible, outside the scroll panels */}
-                <div className={cn("shrink-0 border-b bg-card/95 backdrop-blur z-10 transition-colors", isScrolled ? "border-border/60" : "border-transparent")}>
+                <div
+                    className={cn("doc-header shrink-0 border-b bg-card/95 backdrop-blur z-10 transition-colors", isScrolled && !focusMode ? "border-border/60" : "border-transparent")}
+                    data-focus-mode={focusMode ? 'on' : 'off'}
+                    data-testid="page-header"
+                >
                     <div className="px-5 py-2.5">
                         <div className="flex items-center justify-between gap-4">
                             {/* Breadcrumbs */}
@@ -1586,7 +1624,7 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
                         onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 4)}
                     >
                         <div className={cn(
-                            "mx-auto px-6 pt-12 pb-24 md:px-16",
+                            "doc-surface mx-auto px-6 pt-12 pb-24 md:px-16",
                             !isFullWidth && "max-w-[54rem]",
                             isFullWidth && "max-w-none xl:px-24"
                         )}>

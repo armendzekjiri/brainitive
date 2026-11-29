@@ -116,6 +116,7 @@ Data spine: `Workspace → Project → {Board, Page, TaskList, Helpdesk}`, plus 
 - **Sidebar row menu (GitHub #155):** `components/sidebar/PageItemMenu.tsx` — `usePageItemMenuState(workspace, project, currentPageUuid)` per project in `ProjectContent` (context + rename / duplicate-with-subpages / delete dialogs mounted once), `PageRowMenu` (the row's ⋯) and `PageRowContextMenu` (right-click on the row, off on `pointer: coarse`), one action list for both: Open, Open in new tab, Copy link (everyone); Rename… (`PUT pages.update` JSON), Duplicate (`pages.duplicate`, opens the copy), Move… (`can_edit_pages`); Delete (`DELETE pages.destroy` JSON — `{deleted: true}`, the user stays put; the open page / an ancestor of it uses the normal redirect) for `can_delete`, set per page node of the sidebar tree by `HandleInertiaRequests::markEditablePages` with `PagePolicy::delete`'s rule. A rename through `pages.update` keeps an open draft's title in step and records a version on published pages (same as MCP `update_page`). Tests `tests/Feature/Pages/SidebarPageMenuTest.php`, e2e `e2e/tests/sidebar-item-menu.spec.ts`. Boards / lists / plans / helpdesks / lead forms have no row menu yet (follow-up in `tasks/feat-sidebar-item-menu.md`).
 - **Page icons:** an emoji or an uploaded image stored as a `data:` URL. Render them only through `components/page/PageIcon.tsx` (`PageIcon`, `isImageIcon`), never as text (v1.41.2 fix; e2e `e2e/tests/page-icons.spec.ts`).
 - **Document width (v1.42.0):** docs open full width by default; "Exit full width" is remembered per doc and browser in localStorage `page-full-width-<uuid>` (`Pages/Pages/Show.tsx`; e2e `e2e/tests/document-width.spec.ts`).
+- **Document feel (BRAI-466, Outline-like):** the doc column in `Pages/Pages/Show.tsx` carries `.doc-surface` (Inter for title + meta + body, neutral `--doc-fg` / `--doc-muted` text colours, light + dark); the title uses `PAGE_TITLE_CLASS` (`doc-title`); body typography stays in `.lexical-doc` (`resources/css/app.css`). Focus mode: while editing, a writing key in the body sets `data-focus-mode="on"` on the header bar (`.doc-header`, `data-testid="page-header"`), which fades it; a real mouse move, hover or keyboard focus brings it back. e2e `e2e/tests/document-feel.spec.ts`. Plan [`tasks/feat-outline-doc-feel.md`](./tasks/feat-outline-doc-feel.md).
 - **Smart links in the editor (v1.42.0, BRAI-143):** `components/editor/nodes/SmartLinkNode.tsx` + `components/editor/smartLinks/` (`SmartLinkPlugin` paste / "/link" / side "+" menu, `SmartLinkPicker`, `SmartLinkChip`, `smartLinkStore.ts` batched fetch, `smartLinkRefs.ts` URL parser + context). Enabled by the `smartLinks={{ workspaceSlug, projectSlug }}` editor prop (`Pages/Pages/Show.tsx`, `components/item/ItemDetail.tsx`); server side see "Linked content" below. The side "+" block menu lives in `components/editor/RichLexicalEditorFull.tsx`.
 - **Editors:** Editor.js / Tiptap / Lexical / Excalidraw — all in `resources/js/components/editor/`; content stored as JSON in `content`. Whiteboard pages use `excalidraw-editor.blade.php` (autosave, conflict banner, template picker, issues modal) + the `excalidraw-build/` bundle (`src/main.jsx` API, `src/templates.js`, `src/issueCards.js`); read-only canvas = `components/page/ExcalidrawViewMode.tsx`. See [`CONVENTIONS.md`](./CONVENTIONS.md#rich-text-editors--excalidraw). Drawing together (v1.44.0): module "Live whiteboards" below. Excalidraw fonts come from our own build (`window.EXCALIDRAW_ASSET_PATH`, see "Legal & privacy").
 
@@ -601,6 +602,18 @@ extension: own tokens, guard, throttles; only Support services and policies are 
   `brainitive_set_badge`, `brainitive_open_external` via `window.__TAURI_INTERNALS__.invoke`, no-op in
   a browser; the shell's user agent ends in ` BrainitiveDesktop/<version>`. Shared prop
   `desktopMinVersion`. Used by `useUnreadCount` (bell → dock badge).
+- **Desktop mode (BRAI-467):** `markDesktopMode()` (called once in `app.tsx` before Inertia starts) puts
+  `desktop` + `desktop-macos|windows|linux` on `<html>` inside the app, plus `desktop-glass` when the user
+  agent carries ` BrainitiveGlass/1` (macOS shell: system sidebar material behind transparent tabs).
+  CSS at the end of `resources/css/app.css`: `[data-desktop-hide]` hides web chrome the shell has natively
+  (TopBar search field, Capture, theme toggle; `.desktop-search-icon` keeps a search icon), no selectable
+  chrome, arrow cursor on controls, no page rubber-band; glass = transparent page + sidebar only on pages
+  with `[data-sidebar="sidebar"]` and only while the web theme matches `prefers-color-scheme`.
+  Quick Look: `desktop.quickLook(url, name)` → bridge `brainitive_quick_look` (true = shown, macOS);
+  `canQuickLook()` shows "Preview" on every file type; used by the attachment list in
+  `components/item/ItemDetail.tsx` and the files of `Pages/Bookmarks/Show.tsx` (fallback: own viewer,
+  or a new tab for types it can't show). Plan
+  [`tasks/feat-desktop-mode.md`](./tasks/feat-desktop-mode.md).
 - **Tests:** `tests/Feature/AppApi/*` (helper `Concerns\ActsAsAppClient`: `appToken()`, `appHeaders()`,
   `passportToken()`). Public docs for self-hosters: `docs-site/self-hosting/desktop-and-mobile-apps.md`.
 

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Notifications\VerifyEmailNotification;
 use App\Support\ApiKeys\ApiKeyAccess;
+use App\Support\Profile\Timezones;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Collection;
@@ -94,9 +95,12 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
      */
     public function localTimezone(): string
     {
-        // ALL_WITH_BC: browsers still report old names such as "Asia/Calcutta" or "Europe/Kiev".
-        return $this->timezone && in_array($this->timezone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)
-            ? $this->timezone
+        // old names ("Asia/Calcutta", saved before v1.54.0) count as their current name; the
+        // system may not know the old one (Debian/Ubuntu without tzdata-legacy)
+        $zone = Timezones::canonical($this->timezone);
+
+        return $zone && in_array($zone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)
+            ? $zone
             : config('app.timezone');
     }
 
