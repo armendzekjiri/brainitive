@@ -3,6 +3,7 @@
 namespace App\Http\Requests\AppApi;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Support\Profile\Timezones;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
@@ -14,6 +15,12 @@ class UpdateMeRequest extends FormRequest
     public function authorize(): bool
     {
         return true; // auth:app — the user edits themselves
+    }
+
+    /** Old zone names browsers send ("Asia/Calcutta") are stored under their current name. */
+    protected function prepareForValidation(): void
+    {
+        Timezones::normalizeInput($this);
     }
 
     /** @return array<string, mixed> */
