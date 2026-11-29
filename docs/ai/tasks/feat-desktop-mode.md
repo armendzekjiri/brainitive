@@ -22,6 +22,8 @@ Non-goals: rebuilding screens natively (the Expo app does that through the API).
    opens links in a new tab of the app — checked by the user).
 4. Quick Look for attachments ✅: bridge command `brainitive_quick_look`; web `desktop.quickLook`
    + `canQuickLook()` in ItemDetail attachments and bookmark files.
+5. Product name, not "Laravel", in titles ✅: `.env.example` APP_NAME, the `app.tsx` and
+   `app.blade.php` fallbacks (desktop tabs showed "… - Laravel").
 
 ## Tests
 - e2e `e2e/tests/desktop-mode.spec.ts`: with the desktop user agent the `<html>` classes are set and

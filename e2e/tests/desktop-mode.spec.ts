@@ -31,6 +31,13 @@ test.describe('in the desktop app', () => {
     });
 });
 
+/* The window/tab title names the product, never the framework ("… - Laravel") — the desktop
+   app shows it in its tabs. */
+test('the page title ends with the product name', async ({ page }) => {
+    await page.goto(urls.workspace());
+    await expect(page).toHaveTitle(/ - Brainitive$/);
+});
+
 test('a normal browser keeps the web chrome', async ({ page }) => {
     await page.goto(urls.workspace());
 

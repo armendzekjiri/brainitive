@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title inertia>{{ $meta['title'] ?? config('app.name', 'Laravel') }}</title>
+        <title inertia>{{ $meta['title'] ?? config('app.name', 'Brainitive') }}</title>
 
         <!-- Link previews: Open Graph + X cards (server-rendered, crawlers don't run JS) -->
         @include('partials.social-meta')
