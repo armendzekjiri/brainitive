@@ -8,7 +8,8 @@
  * Contract with the shell (keep in sync with the desktop repo):
  * - IPC via `window.__TAURI_INTERNALS__.invoke(cmd, args)`, these commands only:
  *   `brainitive_notify {title, body, url?}`, `brainitive_set_badge {count}`,
- *   `brainitive_open_external {url}`, `brainitive_sign_out {}` (after the web sign-out).
+ *   `brainitive_open_external {url}`, `brainitive_sign_out {}` (after the web sign-out),
+ *   `brainitive_quick_look {url, name}` (macOS Quick Look, returns true when shown).
  * - The shell appends ` BrainitiveDesktop/<version>` to the user agent.
  * - The server shares `desktopMinVersion` (Inertia prop, config app-api.min_versions.desktop).
  */
@@ -80,6 +81,11 @@ export function markDesktopMode(): void {
     }
 }
 
+/** Quick Look is there for every file type (macOS desktop app): show "Preview" on all files. */
+export function canQuickLook(): boolean {
+    return desktopPlatform() === 'macos';
+}
+
 /** -1 / 0 / 1 for "1.2.3"-style versions (pre-release suffixes are ignored). */
 export function compareVersions(a: string, b: string): number {
     const parts = (v: string) => v.split(/[-+]/)[0].split('.').map((n) => parseInt(n, 10) || 0);
@@ -133,6 +139,22 @@ export const desktop = {
      */
     signOut(): Promise<boolean> {
         return call('brainitive_sign_out', {});
+    },
+
+    /**
+     * "Preview" of a file of this server in macOS Quick Look (BRAI-467). True when the desktop app
+     * showed it; false in a browser, on Windows / Linux, in an older app or on an error — then the
+     * caller shows its own viewer.
+     */
+    async quickLook(url: string, name?: string): Promise<boolean> {
+        const invoke = invoker();
+        const href = sameOriginUrl(url);
+        if (!invoke || !href) return false;
+        try {
+            return (await invoke('brainitive_quick_look', { url: href, name: name ?? null })) === true;
+        } catch {
+            return false;
+        }
     },
 
     /** Open a link in the system browser (desktop) or a new tab (browser). http(s) and mailto only. */

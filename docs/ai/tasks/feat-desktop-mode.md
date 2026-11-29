@@ -18,10 +18,14 @@ Non-goals: rebuilding screens natively (the Expo app does that through the API).
 2. Glass sidebar: shell (macOS) = transparent main window + `Effect::Sidebar`, transparent tabs,
    UA ` BrainitiveGlass/1`; web = `desktop-glass`, transparent page + sidebar only where the web
    theme matches the system appearance. ✅
-3. Desktop repo: native context menus for links, ⌘F find in page.
-4. Quick Look for attachments.
+3. Desktop repo: ⌘F find in page ✅ (native context menus dropped: WebKit's default menu already
+   opens links in a new tab of the app — checked by the user).
+4. Quick Look for attachments ✅: bridge command `brainitive_quick_look`; web `desktop.quickLook`
+   + `canQuickLook()` in ItemDetail attachments and bookmark files.
 
 ## Tests
 - e2e `e2e/tests/desktop-mode.spec.ts`: with the desktop user agent the `<html>` classes are set and
   the TopBar search field / Capture are hidden; in a browser nothing changes.
-- Desktop repo: `user_agent_carries_the_app_marker` checks the glass mark (macOS only).
+- e2e: in the macOS desktop app a `.txt` attachment offers "Preview"; a browser doesn't.
+- Desktop repo: `user_agent_carries_the_app_marker` checks the glass mark (macOS only);
+  `quicklook` tests: current origin only, cleaned names, size limit; `find` tests.

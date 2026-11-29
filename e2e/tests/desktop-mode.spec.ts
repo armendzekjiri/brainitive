@@ -1,4 +1,6 @@
-import { expect, test, urls } from '../fixtures';
+import type { Page } from '@playwright/test';
+import { expect, test, uid, urls } from '../fixtures';
+import { boardCard, createIssue } from '../helpers/leads-plans-search';
 
 /* Inside Brainitive Desktop (BRAI-467) the web app marks <html> and drops the web chrome the
    shell offers natively; a normal browser keeps everything. */
@@ -35,4 +37,36 @@ test('a normal browser keeps the web chrome', async ({ page }) => {
     await expect(page.locator('html')).not.toHaveClass(/\bdesktop\b/);
     await expect(page.getByPlaceholder('Search...')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Capture' })).toBeVisible();
+});
+
+/* Quick Look (BRAI-467): inside the macOS desktop app every attachment gets "Preview" (Quick Look
+   shows any type); a browser only offers it for types its own viewer shows. */
+async function issueWithTextAttachment(page: Page): Promise<void> {
+    const title = uid('Quick Look');
+    await createIssue(page, title);
+    await boardCard(page, title).click();
+    const detail = page.getByRole('dialog').filter({ hasText: title });
+    await detail.locator('input[type="file"]').first().setInputFiles({
+        name: 'notes.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('meeting notes'),
+    });
+    await expect(detail.getByText('notes.txt')).toBeVisible();
+}
+
+test.describe('Quick Look in the desktop app', () => {
+    test.use({ userAgent: DESKTOP_UA });
+
+    test('every attachment offers Preview', async ({ page }) => {
+        await issueWithTextAttachment(page);
+        const row = page.getByText('notes.txt').locator('xpath=ancestor::div[contains(@class, "group")][1]');
+        await expect(row.getByTitle('Preview')).toHaveCount(1);
+    });
+});
+
+test('a browser offers Preview only for types it can show', async ({ page }) => {
+    await issueWithTextAttachment(page);
+    const row = page.getByText('notes.txt').locator('xpath=ancestor::div[contains(@class, "group")][1]');
+    await expect(row.getByTitle('Download')).toHaveCount(1);
+    await expect(row.getByTitle('Preview')).toHaveCount(0);
 });

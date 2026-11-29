@@ -607,7 +607,11 @@ extension: own tokens, guard, throttles; only Support services and policies are 
   CSS at the end of `resources/css/app.css`: `[data-desktop-hide]` hides web chrome the shell has natively
   (TopBar search field, Capture, theme toggle; `.desktop-search-icon` keeps a search icon), no selectable
   chrome, arrow cursor on controls, no page rubber-band; glass = transparent page + sidebar only on pages
-  with `[data-sidebar="sidebar"]` and only while the web theme matches `prefers-color-scheme`. Plan
+  with `[data-sidebar="sidebar"]` and only while the web theme matches `prefers-color-scheme`.
+  Quick Look: `desktop.quickLook(url, name)` → bridge `brainitive_quick_look` (true = shown, macOS);
+  `canQuickLook()` shows "Preview" on every file type; used by the attachment list in
+  `components/item/ItemDetail.tsx` and the files of `Pages/Bookmarks/Show.tsx` (fallback: own viewer,
+  or a new tab for types it can't show). Plan
   [`tasks/feat-desktop-mode.md`](./tasks/feat-desktop-mode.md).
 - **Tests:** `tests/Feature/AppApi/*` (helper `Concerns\ActsAsAppClient`: `appToken()`, `appHeaders()`,
   `passportToken()`). Public docs for self-hosters: `docs-site/self-hosting/desktop-and-mobile-apps.md`.
