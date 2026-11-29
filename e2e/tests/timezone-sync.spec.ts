@@ -10,7 +10,7 @@ test.describe('time zone sync', () => {
         await page.goto('/profile');
 
         // what the browser sends on its own, and the old name sent explicitly
-        const status = await page.evaluate(async () => (await window.axios.patch('/profile/preferences', { timezone: 'Asia/Calcutta' })).status);
+        const status = await page.evaluate(async () => (await (window as unknown as { axios: { patch: (url: string, data: object) => Promise<{ status: number }> } }).axios.patch('/profile/preferences', { timezone: 'Asia/Calcutta' })).status);
         expect(status).toBe(204);
 
         await page.reload();
