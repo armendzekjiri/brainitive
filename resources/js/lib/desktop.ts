@@ -53,6 +53,33 @@ export function isDesktop(): boolean {
     return desktopVersion() !== null || invoker() !== null;
 }
 
+/** The OS the desktop app runs on, from the user agent (null in a browser). */
+export function desktopPlatform(): 'macos' | 'windows' | 'linux' | null {
+    if (!isDesktop()) return null;
+    const ua = navigator.userAgent;
+    if (/Macintosh|Mac OS X/.test(ua)) return 'macos';
+    if (/Windows/.test(ua)) return 'windows';
+    return 'linux';
+}
+
+/**
+ * Desktop mode (BRAI-467): `desktop` + `desktop-<os>` on <html>, set once before the first render
+ * (app.tsx). The CSS under `html.desktop` makes the web app feel like a native window (no
+ * selectable chrome, arrow cursor, no page rubber-band) and `[data-desktop-hide]` drops web
+ * chrome the shell already offers natively (search field → ⌘K, Capture → global shortcut, theme
+ * → follows the system / View menu).
+ */
+export function markDesktopMode(): void {
+    if (typeof document === 'undefined') return;
+    const platform = desktopPlatform();
+    if (!platform) return;
+    document.documentElement.classList.add('desktop', `desktop-${platform}`);
+    // the shell draws the system's sidebar material behind a transparent page (macOS, BRAI-467)
+    if (/\bBrainitiveGlass\/1\b/.test(navigator.userAgent)) {
+        document.documentElement.classList.add('desktop-glass');
+    }
+}
+
 /** -1 / 0 / 1 for "1.2.3"-style versions (pre-release suffixes are ignored). */
 export function compareVersions(a: string, b: string): number {
     const parts = (v: string) => v.split(/[-+]/)[0].split('.').map((n) => parseInt(n, 10) || 0);

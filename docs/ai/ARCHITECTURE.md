@@ -601,6 +601,14 @@ extension: own tokens, guard, throttles; only Support services and policies are 
   `brainitive_set_badge`, `brainitive_open_external` via `window.__TAURI_INTERNALS__.invoke`, no-op in
   a browser; the shell's user agent ends in ` BrainitiveDesktop/<version>`. Shared prop
   `desktopMinVersion`. Used by `useUnreadCount` (bell → dock badge).
+- **Desktop mode (BRAI-467):** `markDesktopMode()` (called once in `app.tsx` before Inertia starts) puts
+  `desktop` + `desktop-macos|windows|linux` on `<html>` inside the app, plus `desktop-glass` when the user
+  agent carries ` BrainitiveGlass/1` (macOS shell: system sidebar material behind transparent tabs).
+  CSS at the end of `resources/css/app.css`: `[data-desktop-hide]` hides web chrome the shell has natively
+  (TopBar search field, Capture, theme toggle; `.desktop-search-icon` keeps a search icon), no selectable
+  chrome, arrow cursor on controls, no page rubber-band; glass = transparent page + sidebar only on pages
+  with `[data-sidebar="sidebar"]` and only while the web theme matches `prefers-color-scheme`. Plan
+  [`tasks/feat-desktop-mode.md`](./tasks/feat-desktop-mode.md).
 - **Tests:** `tests/Feature/AppApi/*` (helper `Concerns\ActsAsAppClient`: `appToken()`, `appHeaders()`,
   `passportToken()`). Public docs for self-hosters: `docs-site/self-hosting/desktop-and-mobile-apps.md`.
 

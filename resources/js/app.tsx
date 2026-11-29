@@ -9,6 +9,10 @@ import { createRoot } from 'react-dom/client';
 import { AnalyticsConsentNotice } from './components/legal/AnalyticsConsent';
 import { initAnalytics } from './lib/analytics/tracker';
 import { watchOfflineSession } from './lib/offline/session';
+import { markDesktopMode } from './lib/desktop';
+
+// Inside Brainitive Desktop: native-feel CSS + no duplicated web chrome (BRAI-467)
+markDesktopMode();
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
