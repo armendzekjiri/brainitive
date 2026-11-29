@@ -41,6 +41,8 @@ You only see what you may do: viewers get **Open**, **Open in new tab** and **Co
 
 Start typing. The page title is edited in place; <kbd>Enter</kbd> jumps into the text.
 
+**Focus mode.** While you type in a doc, the header with the breadcrumbs and buttons fades out so only your text is left. Move the mouse (or tab into the header) and it comes back.
+
 ### The floating toolbar
 
 Select text to get a small toolbar: bold, italic, strikethrough, highlight, code, headings, quote, checklist and link. Prefer the classic toolbar? Click the **Show formatting toolbar** button while editing (remembered per browser).
