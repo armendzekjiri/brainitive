@@ -12,9 +12,9 @@ what it is, and what to do about it. Promote recurring plan-file gotchas up here
 ## Environment & setup gotchas
 
 ### Old time zone names depend on the system tzdata
-Chrome still reports names like `Asia/Calcutta`. PHP on Debian/Ubuntu uses the system tzdata, which moved
-those links to the optional `tzdata-legacy` package, so `timezone:all_with_bc` rejects them there (CI on
-PHP 8.4.28, Nov 2026) while macOS accepts them. `App\Support\Profile\Timezones::canonical()` maps them to
+Chrome still reports names like `Asia/Calcutta`. CI (PHP 8.4.28, Nov 2026) no longer lists them, most likely
+because Debian/Ubuntu PHP uses the system tzdata, which moved those links to the optional `tzdata-legacy`
+package (not verified). Then `timezone:all_with_bc` rejects them, while macOS accepts them. `App\Support\Profile\Timezones::canonical()` maps them to
 the current name before validation (profile preferences, `PATCH /api/v1/me`) and in
 `User::localTimezone()`. Tests must not assert that an old name is stored.
 
