@@ -101,6 +101,20 @@ const WELCOME_FEATURES = [
 
 const CHANGELOG = [
     {
+        version: 'v1.54.0',
+        title: 'Calmer docs and a web app that feels at home on the desktop',
+        tag: 'Feature',
+        date: '2026-11-29',
+        items: [
+            'Docs read calmer: the title and the text share one typeface, text uses a soft neutral colour, and headings, lists and inline code are lighter and tighter.',
+            'Focus mode: start typing in a doc and the header with breadcrumbs and buttons fades away. Move the mouse and it is back.',
+            'In Brainitive Desktop the web app now feels like part of the app: no duplicated search field or Capture button (the app has them), arrow cursor and no accidental text selection on buttons, and no rubber-band scrolling.',
+            'On macOS the sidebar is see-through glass like Finder’s, in light and dark mode.',
+            'In Brainitive Desktop on macOS, Preview on an attachment or a bookmark file opens Quick Look — for every file type, including Word, Excel and Keynote files.',
+            'Window and tab titles say “Brainitive” on new installs instead of “Laravel”.',
+        ],
+    },
+    {
         version: 'v1.53.0',
         title: 'My Week planner, a real sidebar menu and bookmark headers',
         tag: 'Feature',

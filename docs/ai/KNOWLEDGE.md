@@ -11,6 +11,13 @@ what it is, and what to do about it. Promote recurring plan-file gotchas up here
 
 ## Environment & setup gotchas
 
+### Old time zone names depend on the system tzdata
+Chrome still reports names like `Asia/Calcutta`. CI (PHP 8.4.28, Nov 2026) no longer lists them, most likely
+because Debian/Ubuntu PHP uses the system tzdata, which moved those links to the optional `tzdata-legacy`
+package (not verified). Then `timezone:all_with_bc` rejects them, while macOS accepts them. `App\Support\Profile\Timezones::canonical()` maps them to
+the current name before validation (profile preferences, `PATCH /api/v1/me`) and in
+`User::localTimezone()`. Tests must not assert that an old name is stored.
+
 ### Brainitive project keys are Brainitive cards
 `BRAI-*` keys in this project (for example `BRAI-41`) identify cards on the Brainitive
 project board, not Jira issues. When a user references one, start with the Brainitive MCP

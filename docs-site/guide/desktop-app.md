@@ -19,6 +19,16 @@ Brainitive Desktop keeps Brainitive one shortcut away, even when the browser is 
 - **Captures work offline.** Without a connection, captures wait on your computer and are sent when you are back online.
 - **Quick switcher.** Search everything, open a result, copy a snippet or start the timer on an issue.
 
+## Feels like a real app
+
+Inside the app, Brainitive drops what the app already offers natively: there is no web search field (use the quick switcher) and no web Capture button (use quick capture). Buttons use the normal arrow cursor and pages don't rubber-band when you scroll past the end.
+
+- **Find on a page.** ⌘F (Ctrl+F) opens a find field in the top bar. ↩ or ⌘G goes to the next match, ⇧↩ or ⇧⌘G to the previous one, Esc closes it. Also under **Edit → Find**.
+- **Glass sidebar (macOS).** The sidebar is see-through like Finder's. It shows when Brainitive's theme matches your Mac's light or dark mode; otherwise the sidebar stays solid.
+- **Quick Look (macOS).** **Preview** on an issue attachment or a bookmark file opens the file in Quick Look — any type macOS can show, including Word, Excel, Keynote and PDF. Press Space or Esc to close it. The app only previews files of the server you're signed in to, up to 200 MB, and deletes its copy at the next preview or when it starts.
+
+These need Brainitive Desktop 1.1 or later and a server on v1.54.0 or later.
+
 ## Sign in
 
 1. Start the app and choose **Brainitive Cloud**, or enter the address of your own server (for example `https://brainitive.example.com`).

@@ -109,7 +109,7 @@ class MeTest extends TestCase
             ->assertJsonPath('data.name', 'New Name')
             ->assertJsonPath('data.bio', 'Writes code')
             ->assertJsonPath('data.phone', '+49 123')
-            ->assertJsonPath('data.timezone', 'Asia/Calcutta')
+            ->assertJsonPath('data.timezone', 'Asia/Kolkata') // stored under its current name
             ->assertJsonPath('data.task_digest', false);
 
         // a partial update leaves everything else alone

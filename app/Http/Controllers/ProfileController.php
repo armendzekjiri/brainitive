@@ -12,6 +12,7 @@ use App\Support\ApiKeys\ApiKeys;
 use App\Support\Portal\PortalAuth;
 use App\Support\Profile\Avatar;
 use App\Support\Profile\ConnectedApps;
+use App\Support\Profile\Timezones;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -58,6 +59,7 @@ class ProfileController extends Controller
      */
     public function updatePreferences(Request $request)
     {
+        Timezones::normalizeInput($request);
         $validated = $request->validate(ProfileUpdateRequest::preferenceRules());
 
         $request->user()->update($validated);

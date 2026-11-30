@@ -59,6 +59,7 @@ import {
 } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import { toast } from 'sonner';
+import { canQuickLook, desktop } from '@/lib/desktop';
 
 /** File type icon + color by extension. Default icon for unknown types. */
 function getFileIcon(filename: string): { Icon: React.ComponentType<{ className?: string }>; className: string } {
@@ -771,6 +772,12 @@ export default function BookmarksShow({ workspace, bookmark, workspaceMembers, c
                                                 const previewType = getFilePreviewType(item.title || '');
                                                 const canPreview = previewType !== 'other';
                                                 const fileUrl = item.file_url || '#';
+                                                // desktop app on macOS: Quick Look first, for every file type (BRAI-467)
+                                                const openPreview = async () => {
+                                                    if (await desktop.quickLook(fileUrl, item.title || undefined)) return;
+                                                    if (canPreview) setFilePreview({ url: fileUrl, title: item.title || 'File', previewType });
+                                                    else window.open(fileUrl, '_blank', 'noopener');
+                                                };
                                                 return (
                                                 <li key={item.id} className="group flex items-center gap-2 px-4 py-2.5 hover:bg-muted/30 transition-colors">
                                                     <Icon className={`size-4 shrink-0 ${className}`} />
@@ -778,8 +785,8 @@ export default function BookmarksShow({ workspace, bookmark, workspaceMembers, c
                                                         {item.title || 'File'}
                                                     </a>
                                                     <div className="flex items-center shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                        {canPreview && (
-                                                            <Button variant="ghost" size="icon" className="size-8" onClick={() => setFilePreview({ url: fileUrl, title: item.title || 'File', previewType })} title="Preview">
+                                                        {(canPreview || canQuickLook()) && (
+                                                            <Button variant="ghost" size="icon" className="size-8" onClick={() => void openPreview()} title="Preview">
                                                                 <Eye className="size-4" />
                                                             </Button>
                                                         )}

@@ -167,7 +167,8 @@ class TaskListItemTest extends TestCase
 
         // Chrome still reports old names like this one.
         $this->patchJson(route('profile.preferences'), ['timezone' => 'Asia/Calcutta'])->assertNoContent();
-        $this->assertSame('Asia/Calcutta', $this->editor->fresh()->localTimezone());
+        $this->assertSame('Asia/Kolkata', $this->editor->fresh()->timezone); // stored under its current name
+        $this->assertSame('Asia/Kolkata', $this->editor->fresh()->localTimezone());
 
         // The profile page posts through Inertia and expects a redirect back.
         $this->from(route('profile.edit'))->patch(route('profile.preferences'), ['task_digest' => true])->assertRedirect(route('profile.edit'));

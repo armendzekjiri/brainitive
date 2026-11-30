@@ -1750,10 +1750,10 @@ function TopBar({ onCreateClick, onSearchClick, onOpenHelp }: { onCreateClick?: 
             <div className="flex-1" />
 
             {/* Search trigger: an icon on phones, the field from md up */}
-            <Button variant="ghost" size="icon" className="size-10 text-muted-foreground md:hidden" onClick={() => onSearchClick?.()} aria-label="Search">
+            <Button variant="ghost" size="icon" className="desktop-search-icon size-10 text-muted-foreground md:hidden" onClick={() => onSearchClick?.()} aria-label="Search">
                 <Search className="size-5" />
             </Button>
-            <div className="hidden w-full max-w-sm md:block">
+            <div className="hidden w-full max-w-sm md:block" data-desktop-hide>
                 <div className="relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <Input
@@ -1780,6 +1780,7 @@ function TopBar({ onCreateClick, onSearchClick, onOpenHelp }: { onCreateClick?: 
                     variant="ghost"
                     size="icon"
                     className="hidden size-8 md:inline-flex"
+                    data-desktop-hide
                     onClick={toggleTheme}
                     title={resolvedTheme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
                 >
@@ -1792,6 +1793,7 @@ function TopBar({ onCreateClick, onSearchClick, onOpenHelp }: { onCreateClick?: 
                     variant="outline"
                     size="sm"
                     className="hidden h-8 gap-1.5 px-3 md:inline-flex"
+                    data-desktop-hide
                     onClick={openQuickCapture}
                     title="Quick capture (C)"
                 >

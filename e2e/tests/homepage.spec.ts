@@ -130,6 +130,9 @@ test.describe('homepage', () => {
         await expect(desktop.getByText(/Beta, coming soon/)).toBeVisible();
         await expect(desktop.getByRole('heading', { level: 3, name: 'Open API for apps' })).toBeVisible();
         await expect(desktop.getByRole('link', { name: 'Download page' })).toHaveAttribute('href', '/download');
+        // v1.54.0: the native feel and Quick Look
+        await expect(desktop.getByText('Feels like a real app')).toBeVisible();
+        await expect(desktop.getByText('Quick Look for files')).toBeVisible();
         expect(errors, 'uncaught errors on homepage').toEqual([]);
         await context.close();
     });
