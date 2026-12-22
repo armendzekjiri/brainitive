@@ -289,8 +289,11 @@ export default function PlanShow({ workspace, project, plan, members, issues: in
                                 </h1>
                             )}
                             {can.update ? (
-                                <span className={cn('hidden items-center gap-1.5 whitespace-nowrap text-xs sm:inline-flex', saveStatus.tone)} aria-live="polite">
-                                    {saveStatus.icon}{saveStatus.text}
+                                // A fixed slot: "Saving…" is shorter than "Unsaved changes", and with a width of its own
+                                // the buttons beside it wrapped on and off the title's line during every save, moving the
+                                // whole chart by a row (a press on a bar then landed on the row below).
+                                <span className={cn('hidden w-48 shrink-0 items-center gap-1.5 whitespace-nowrap text-xs sm:inline-flex', saveStatus.tone)} aria-live="polite" title={saveStatus.text}>
+                                    <span className="shrink-0">{saveStatus.icon}</span><span className="truncate">{saveStatus.text}</span>
                                 </span>
                             ) : (
                                 <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">View only</span>

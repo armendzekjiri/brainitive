@@ -23,7 +23,11 @@ test('a document uses one typeface and fades the header while typing', async ({ 
     const header = page.getByTestId('page-header');
     await expect(header).toHaveAttribute('data-focus-mode', 'off');
 
-    await body.click();
+    // With the realtime server (dev) the editor becomes editable once it is connected; keys typed
+    // before that are app shortcuts ("n" opened the Create dialog there).
+    const editor = page.locator('.lexical-editor-content[contenteditable="true"]');
+    await editor.click();
+    await expect(editor).toBeFocused();
     await page.keyboard.type('Writing without distractions');
     await expect(header).toHaveAttribute('data-focus-mode', 'on');
     await expect.poll(() => header.evaluate((el) => getComputedStyle(el).opacity)).toBe('0');

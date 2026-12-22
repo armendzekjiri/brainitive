@@ -1759,6 +1759,23 @@ _(Add as discovered — e.g. flaky tests, N+1 hotspots, third-party quirks.)_
   `className="prose prose-sm"` on saved HTML leaves it unstyled (Tailwind's reset even removes list
   bullets and table lines). To show rich text without an editor use `COMMENT_BODY`
   (`components/item/ItemDetail.tsx`) or `rich-html`.
+- **GitHub blocks `pull_request_target` on public repositories (since 2026-12-02).** A workflow with
+  that trigger ends in `startup_failure` ("likely failed because of a workflow file issue") unless a
+  repository Actions policy allows it. Ours: Settings → Actions → Policies, "CLA check may run on
+  pull_request_target", limited to `.github/workflows/cla.yml`. The rule lists the *allowed* events
+  for the targeted workflow, so it names `issue_comment` too. A failed start cannot be re-run; the
+  next pull request shows whether it works.
+- **A header whose height depends on a status text moves everything below it.** The plan page's save
+  status ("Unsaved changes" / "Saving…" / "Saved just now") had its text's width, the buttons beside
+  it wrapped with it, and the Gantt chart jumped by a row during every save (v1.55.1,
+  `plan-header.spec.ts`). Give a changing label a fixed slot.
+- **e2e: the seeded owner is one account for all workers.** Anything a journey saves on the user
+  (time zone, preferences) can be overwritten by a page another worker opens. Either repeat
+  save-and-read-back until it holds (`toPass`), or use an account of the journey's own.
+- **e2e on dev differs from CI in three ways that have bitten:** the instance name ("Brainitive
+  Dev"), the realtime server is running (editors become editable only once connected: click the
+  `[contenteditable="true"]` element and wait for focus before typing), and nginx may answer for a
+  deleted file a little longer.
 - **Nightly e2e (Firefox / WebKit) — what broke it from v1.54.0 to v1.55.0.** New journeys only run
   in Chromium before a merge, so a journey that cannot work in another engine turns the nightly red
   for good. Two did: `timezone-sync.spec.ts` starts the browser with `Asia/Calcutta`, which Firefox
