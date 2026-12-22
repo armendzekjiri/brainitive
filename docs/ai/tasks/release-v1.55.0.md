@@ -1,7 +1,7 @@
 # Release v1.55.0 — a new look
 
 **Branch:** release/v1.55.0 (from pre-release)
-**Status:** gate running locally, then one push
+**Status:** gate done locally, pushed
 **Date:** 2026-12-22
 
 ## What is in it
@@ -27,5 +27,12 @@ started from `main`, so the merge also brings `main`'s merge commits and the dep
 - docs.brainitive.app still says "docs" where the app now says "Pages".
 - GitHub #155: multi-select in the sidebar. GitHub #164: interface translations.
 
-## Gate
-Pint, tsc, build, PHPUnit (PostgreSQL), e2e, docs-site build: see the release PR.
+## Gate (local, 2026-12-22)
+- Pint, `tsc`, `npm run build`, docs-site build: green.
+- PHPUnit (PostgreSQL): 2,487 passed.
+- e2e, full Chromium suite: 360 passed, 10 failed, 5 did not run on the first pass — mostly page-load
+  timeouts while other jobs (blog cover rendering) ran on the same machine. `--last-failed` alone:
+  16 of 17 passed. The last one, `timezone-sync.spec.ts`, passes on its own (3 of 3) and fails only
+  inside a shared run here: other workers' pages sync this machine's time zone (Europe/Budapest) onto
+  the shared owner account while the journey checks for Asia/Kolkata. It is not touched by this
+  release; if CI trips over it, re-run the job.
