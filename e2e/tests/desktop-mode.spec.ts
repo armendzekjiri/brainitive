@@ -35,7 +35,8 @@ test.describe('in the desktop app', () => {
    app shows it in its tabs. */
 test('the page title ends with the product name', async ({ page }) => {
     await page.goto(urls.workspace());
-    await expect(page).toHaveTitle(/ - Brainitive$/);
+    // an instance may add a word of its own (dev.brainitive.app is "Brainitive Dev")
+    await expect(page).toHaveTitle(/ - Brainitive( \w+)?$/);
 });
 
 test('a normal browser keeps the web chrome', async ({ page }) => {

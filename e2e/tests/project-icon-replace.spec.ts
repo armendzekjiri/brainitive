@@ -1,5 +1,5 @@
 import { expect, test, uid } from '../fixtures';
-import { SEED } from '../env';
+import { REMOTE, SEED } from '../env';
 import { projectWithIssue } from '../helpers/time-overview';
 
 /** Two different 1×1 PNGs (red, blue). */
@@ -13,6 +13,7 @@ const BLUE = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQV
  */
 test.describe('project icon', () => {
     test('uploading a second icon gives a new URL and removes the old file', async ({ page }) => {
+        if (REMOTE) test.setTimeout(240_000); // room for the wait on the server's file cache below
         const project = await projectWithIssue(page, uid('Icon issue'));
         const upload = async (name: string, buffer: Buffer): Promise<string> => {
             const xsrf = (await page.context().cookies()).find((c) => c.name === 'XSRF-TOKEN')?.value ?? '';
@@ -32,7 +33,10 @@ test.describe('project icon', () => {
         const served = await page.request.get(second);
         expect(served.status()).toBe(200);
         expect(Buffer.from(await served.body()).equals(BLUE)).toBe(true);
-        expect((await page.request.get(first)).status()).toBeGreaterThanOrEqual(400); // the superseded file is gone (403/404 by server)
+        // The superseded file is gone (403/404 by server). nginx may keep answering from its open-file
+        // cache for a while after the delete (dev.brainitive.app did: same ETag, 200), so on a real
+        // server the journey waits for it.
+        await expect.poll(async () => (await page.request.get(first)).status(), { timeout: REMOTE ? 150_000 : 5_000, intervals: [500, 2_000, 5_000] }).toBeGreaterThanOrEqual(400);
 
         // the settings page shows the new icon
         await page.goto(`/workspaces/${SEED.workspace}/projects/${project.slug}/edit`);
