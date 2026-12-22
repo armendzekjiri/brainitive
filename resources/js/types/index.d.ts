@@ -83,6 +83,10 @@ export interface Project {
     lead_forms?: LeadFormSummary[];
     /** Sidebar only (BRAI-431): the user may reorder / move pages (PagePolicy create). */
     can_edit_pages?: boolean;
+    /** Sidebar payload: may rename / change boards, lists, plans, helpdesks and lead forms here. */
+    can_edit_content?: boolean;
+    /** Sidebar payload: may delete them (project admins). */
+    can_delete_content?: boolean;
     created_at: string;
     updated_at: string;
 }
@@ -674,6 +678,8 @@ export type PageProps<
     canManageWorkspace?: boolean;
     /** The open-source repository + cached star count (GithubStars::shared) for the "Star on GitHub" buttons. */
     githubRepo?: { url: string; stars: number | null };
+    /** Show the "Star us on GitHub" card in the sidebar (once, after a week of use). */
+    starPrompt?: boolean;
     /** Running focus timer (BRAI-74), null when none. */
     activeTimer?: ActiveTimer | null;
     /** "New version available" (BRAI-433, UpdateCheck::noticeFor): instance admins of self-hosted installs only. */

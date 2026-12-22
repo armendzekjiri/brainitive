@@ -13,8 +13,8 @@ export const PickerChip = forwardRef<HTMLButtonElement, ComponentPropsWithoutRef
             ref={ref}
             type="button"
             className={cn(
-                'inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors disabled:opacity-50',
-                active ? cn('border-primary/30 bg-primary/5', tone ?? 'text-primary') : 'border-border text-muted-foreground hover:bg-muted hover:text-foreground',
+                'inline-flex h-7 items-center gap-1.5 rounded-[5px] border border-border px-2 text-[13px] transition-colors hover:bg-muted disabled:opacity-50',
+                active ? cn('font-medium', tone ?? 'text-foreground') : 'text-muted-foreground hover:text-foreground',
                 className,
             )}
             {...props}

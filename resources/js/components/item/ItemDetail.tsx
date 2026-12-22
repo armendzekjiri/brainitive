@@ -99,6 +99,12 @@ export function getFilePreviewType(filename: string): PreviewType {
     return 'other';
 }
 
+/**
+ * Rich text of a comment, shown without an editor: the document typography one size smaller
+ * (`.lexical-doc-compact`) plus `.rich-html` for plain tags (bullets, tables, code).
+ */
+export const COMMENT_BODY = 'lexical-editor-content lexical-doc lexical-doc-compact rich-html max-w-none break-words';
+
 // ── Recursive comment thread ─────────────────────────────────────────────────
 interface CommentItemProps {
     comment: Comment;
@@ -120,28 +126,28 @@ export function CommentItem({
     const maxDepth = 5;
     const avatarSize = depth === 0 ? 'size-8' : 'size-6';
     const avatarTextSize = depth === 0 ? 'text-xs' : 'text-[10px]';
-    const nameTextSize = depth === 0 ? 'text-sm' : 'text-xs';
-    const timeTextSize = depth === 0 ? 'text-xs' : 'text-[10px]';
+    const created = new Date(comment.created_at);
 
+    // Who and when sit above the text as a quiet line (name in bold, time small and grey); the text
+    // itself is in a soft bubble, so a thread reads as: person → what they said.
     return (
-        <div className={`${depth > 0 ? 'border-l-2 border-muted pl-4' : ''}`}>
+        <div className={`${depth > 0 ? 'border-l-2 border-border/70 pl-4' : ''}`}>
             <div className="flex gap-3">
                 <Avatar className={`${avatarSize} shrink-0`}>
-                    <AvatarFallback className={`${avatarTextSize} ${depth === 0 ? 'bg-muted' : 'bg-muted/50'}`}>
+                    <AvatarFallback className={`${avatarTextSize} bg-brand-slate font-semibold text-white`}>
                         {comment.user?.name?.charAt(0).toUpperCase() || 'U'}
                     </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`font-medium ${nameTextSize}`}>{comment.user?.name || 'Unknown'}</span>
-                        <span className={`${timeTextSize} text-muted-foreground`}>
-                            {new Date(comment.created_at).toLocaleDateString()} at {new Date(comment.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="text-[13px] font-semibold text-foreground">{comment.user?.name || 'Unknown'}</span>
+                        <time dateTime={comment.created_at} title={created.toLocaleString()} className="text-xs text-muted-foreground">
+                            {formatDistanceToNow(created, { addSuffix: true })}
+                        </time>
                     </div>
-                    <div
-                        className="text-sm mt-1 prose prose-sm max-w-none"
-                        dangerouslySetInnerHTML={safeHtmlProp(comment.body)}
-                    />
+                    <div className="mt-1.5 rounded-lg rounded-tl-sm bg-muted/60 px-3.5 py-2.5">
+                        <div className={COMMENT_BODY} dangerouslySetInnerHTML={safeHtmlProp(comment.body)} />
+                    </div>
                     <Button
                         variant="ghost"
                         size="sm"
@@ -1007,11 +1013,13 @@ function ItemActivityAll({ comments, history, loading }: { comments: Comment[]; 
                         </Avatar>
                         <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-baseline gap-x-1.5">
-                                <span className="font-medium text-foreground">{event.comment.user?.name ?? 'Someone'}</span>
+                                <span className="text-[13px] font-semibold text-foreground">{event.comment.user?.name ?? 'Someone'}</span>
                                 <span className="text-muted-foreground">commented</span>
                                 <time className="text-xs text-muted-foreground/80">{formatDistanceToNow(new Date(event.comment.created_at), { addSuffix: true })}</time>
                             </div>
-                            <div className="mt-1 rounded-md border border-border/70 bg-card px-3 py-2 prose prose-sm max-w-none dark:prose-invert text-foreground" dangerouslySetInnerHTML={safeHtmlProp(event.comment.body)} />
+                            <div className="mt-1.5 rounded-lg rounded-tl-sm bg-muted/60 px-3.5 py-2.5">
+                                <div className={COMMENT_BODY} dangerouslySetInnerHTML={safeHtmlProp(event.comment.body)} />
+                            </div>
                         </div>
                     </li>
                 ))}

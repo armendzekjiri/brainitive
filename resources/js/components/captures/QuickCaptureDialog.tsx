@@ -1,6 +1,6 @@
-import { FormEvent, KeyboardEvent as ReactKeyboardEvent, useEffect, useState } from 'react';
+import { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode, useEffect, useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
-import { Lightbulb, Loader2 } from 'lucide-react';
+import { Lightbulb, Link2, Loader2, MessageSquareQuote, Shapes } from 'lucide-react';
 import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -87,21 +87,22 @@ export function QuickCaptureDialog() {
 
     return (
         <Dialog open={open} onOpenChange={close}>
-            <DialogContent className="sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2">
-                        <Lightbulb className="h-5 w-5 text-amber-500" />
+            {/* A white dialog; fields are a light fill with a bottom line (LINE_FIELD), so it is clear where to type */}
+            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl">
+                <DialogHeader className="space-y-1 px-6 pb-1 pt-5 text-left">
+                    <DialogTitle className="flex items-center gap-2 text-base">
+                        <Lightbulb className="size-[18px] text-amber-500" />
                         Quick capture
                     </DialogTitle>
-                    <DialogDescription>
-                        Saved to your private captures. Only you can see them; organize them into a board card, task, doc, bookmark or
+                    <DialogDescription className="text-[13px]">
+                        Saved to your private captures. Only you can see them; organize them into a board card, task, page, bookmark or
                         snippet later.
                     </DialogDescription>
                 </DialogHeader>
 
-                <form onSubmit={submit} className="space-y-4">
-                    <div className="space-y-1.5">
-                        <Label htmlFor="quick-capture-text">Idea</Label>
+                <form onSubmit={submit}>
+                    <div className="px-6 pb-3 pt-3">
+                        <Label htmlFor="quick-capture-text" className="mb-1.5 block text-[13px] font-medium">Idea</Label>
                         <Textarea
                             id="quick-capture-text"
                             autoFocus
@@ -109,14 +110,15 @@ export function QuickCaptureDialog() {
                             value={form.data.text}
                             onChange={(e) => form.setData('text', e.target.value)}
                             onKeyDown={onTextKeyDown}
-                            placeholder="What's on your mind? Markdown and ``` code blocks are kept."
+                            placeholder="What's on your mind?"
+                            className={`min-h-[140px] px-3 py-2.5 text-[15px] leading-relaxed md:text-[15px] ${LINE_FIELD}`}
                         />
-                        {form.errors.text && <p className="text-sm text-destructive">{form.errors.text}</p>}
+                        <p className="mt-1.5 text-xs text-muted-foreground">Markdown and ``` code blocks are kept.</p>
+                        {form.errors.text && <p className="mt-1 text-sm text-destructive">{form.errors.text}</p>}
                     </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="quick-capture-url">Link (optional)</Label>
+                    <div className="space-y-2 px-6 pb-5 pt-1">
+                        <DetailRow icon={<Link2 />} label="Link (optional)" htmlFor="quick-capture-url" error={form.errors.url}>
                             <Input
                                 id="quick-capture-url"
                                 type="url"
@@ -124,16 +126,15 @@ export function QuickCaptureDialog() {
                                 value={form.data.url}
                                 onChange={(e) => form.setData('url', e.target.value)}
                                 placeholder="https://…"
+                                className={QUIET_FIELD}
                             />
-                            {form.errors.url && <p className="text-sm text-destructive">{form.errors.url}</p>}
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="quick-capture-type">Organize as</Label>
+                        </DetailRow>
+                        <DetailRow icon={<Shapes />} label="Organize as" htmlFor="quick-capture-type">
                             <Select
                                 value={form.data.intended_type || 'none'}
                                 onValueChange={(v) => form.setData('intended_type', v === 'none' ? '' : (v as CaptureType))}
                             >
-                                <SelectTrigger id="quick-capture-type" aria-label="Organize as">
+                                <SelectTrigger id="quick-capture-type" aria-label="Organize as" className={QUIET_FIELD}>
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -143,24 +144,22 @@ export function QuickCaptureDialog() {
                                     ))}
                                 </SelectContent>
                             </Select>
-                        </div>
+                        </DetailRow>
+                        <DetailRow icon={<MessageSquareQuote />} label="Source (optional)" htmlFor="quick-capture-source" error={form.errors.source}>
+                            <Input
+                                id="quick-capture-source"
+                                value={form.data.source}
+                                onChange={(e) => form.setData('source', e.target.value)}
+                                placeholder="e.g. Call with Ana, a Slack thread"
+                                className={QUIET_FIELD}
+                            />
+                        </DetailRow>
                     </div>
 
-                    <div className="space-y-1.5">
-                        <Label htmlFor="quick-capture-source">Source (optional)</Label>
-                        <Input
-                            id="quick-capture-source"
-                            value={form.data.source}
-                            onChange={(e) => form.setData('source', e.target.value)}
-                            placeholder="e.g. Call with Ana, a Slack thread"
-                        />
-                        {form.errors.source && <p className="text-sm text-destructive">{form.errors.source}</p>}
-                    </div>
-
-                    <DialogFooter className="gap-2 sm:gap-0">
-                        <span className="mr-auto hidden self-center text-xs text-muted-foreground sm:inline">⌘/Ctrl + Enter to save</span>
-                        <Button type="button" variant="outline" onClick={() => close(false)}>Cancel</Button>
-                        <Button type="submit" disabled={form.processing || form.data.text.trim() === ''}>
+                    <DialogFooter className="items-center gap-2 border-t border-border/70 bg-muted/30 px-6 py-3 sm:space-x-0">
+                        <span className="mr-auto hidden text-xs text-muted-foreground sm:inline">⌘/Ctrl + Enter to save</span>
+                        <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => close(false)}>Cancel</Button>
+                        <Button type="submit" size="sm" className="h-8" disabled={form.processing || form.data.text.trim() === ''}>
                             {form.processing && <Loader2 className="h-4 w-4 animate-spin" />}
                             Save capture
                         </Button>
@@ -168,6 +167,33 @@ export function QuickCaptureDialog() {
                 </form>
             </DialogContent>
         </Dialog>
+    );
+}
+
+/**
+ * The capture dialogs' field look: no box, a light fill with a line along the bottom that turns
+ * blue while you type. The fill is what shows where you can type; the line is the only border.
+ */
+export const LINE_FIELD =
+    'rounded-b-none rounded-t-md border-0 border-b border-foreground/25 bg-muted/60 shadow-none transition-colors hover:bg-muted '
+    + 'focus:border-primary focus:shadow-[inset_0_-1px_0_0_hsl(var(--primary))] focus-visible:border-primary focus-visible:shadow-[inset_0_-1px_0_0_hsl(var(--primary))] '
+    + 'data-[state=open]:border-primary';
+/** A one-line detail field in that look. */
+export const QUIET_FIELD = `h-9 px-2.5 ${LINE_FIELD}`;
+
+/** One detail of a capture: icon and label on the left, its field on the right (also the edit dialog on /captures). */
+export function DetailRow({ icon, label, htmlFor, error, children }: { icon: ReactNode; label: string; htmlFor: string; error?: string; children: ReactNode }) {
+    return (
+        <div>
+            <div className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)] items-center gap-2">
+                <Label htmlFor={htmlFor} className="flex items-center gap-2 text-[13px] font-medium text-foreground/80 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground">
+                    {icon}
+                    {label}
+                </Label>
+                {children}
+            </div>
+            {error && <p className="mt-1 text-sm text-destructive">{error}</p>}
+        </div>
     );
 }
 

@@ -534,7 +534,7 @@ const TOUR = [
         label: 'Docs & wiki',
         icon: FileText,
         title: 'Write it down in calm, focused docs',
-        points: ['Floating toolbar and slash commands', 'Focus mode — only your words while you type', 'Every version kept — restore any time'],
+        points: ['Floating toolbar and slash commands', 'Focus mode — only your words while you type', 'Export a doc as one clean, long PDF page'],
         image: '/images/screenshots/docs.jpg',
         imageDark: '/images/screenshots/docs-dark.jpg',
     },

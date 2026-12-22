@@ -57,7 +57,7 @@ The top of the page lists every rule on the board. Leaving a column is never res
 ### Create an issue
 
 - Click **Create** in the top bar. It creates the card on the board you're on.
-- Or click **+** at the bottom of a column and type what needs to be done.
+- Or click **+ Create** at the bottom of a column (or the **+** in its header). A card opens right there: type what needs to be done and press <kbd>Enter</kbd>. It stays open for the next card; <kbd>Esc</kbd> closes it. Pick the type next to the title, and **+ Parent** to make it part of another issue.
 
 New issues start with priority **Medium**.
 

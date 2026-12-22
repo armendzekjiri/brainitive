@@ -283,7 +283,7 @@ export function PageTreeRow({ page, level, children }: { page: PageType; level: 
     const disableDrag = () => { if (rowRef.current) rowRef.current.draggable = false; };
     const target = dnd.target?.nodeId === page.id ? dnd.target : null;
     const isDragged = dnd.dragging?.id === page.id;
-    const indent = level * 12 + 8;
+    const indent = level * 16 + 8; // the row's own indent (AppLayout pageRowIndent) + its padding
 
     return (
         <div
@@ -291,7 +291,7 @@ export function PageTreeRow({ page, level, children }: { page: PageType; level: 
             data-page-row={page.id}
             data-drop-zone={target?.zone}
             className={cn(
-                'relative group/drag rounded-md',
+                'relative group/drag rounded',
                 isDragged && 'opacity-50',
                 target?.zone === 'inside' && 'bg-primary/10 ring-2 ring-inset ring-primary',
             )}
@@ -303,14 +303,14 @@ export function PageTreeRow({ page, level, children }: { page: PageType; level: 
         >
             {dnd.enabled && (
                 <div
-                    className="absolute left-0.5 top-1/2 z-10 -translate-y-1/2 cursor-grab select-none opacity-0 group-hover/drag:opacity-100"
+                    className="absolute -left-3 top-1/2 z-10 -translate-y-1/2 cursor-grab select-none opacity-0 group-hover/drag:opacity-100"
                     title="Drag to move"
                     aria-hidden="true"
                     data-drag-handle
                     onMouseDown={enableDrag}
                     onMouseUp={disableDrag}
                 >
-                    <GripVertical className="size-3 text-muted-foreground/40" />
+                    <GripVertical className="size-3 text-sidebar-muted/60" />
                 </div>
             )}
             {children}
@@ -349,7 +349,7 @@ export function RootDropZone({ children }: { children: React.ReactNode }) {
 
     return (
         <div
-            className={cn('relative rounded-md', target && 'bg-primary/10 ring-2 ring-inset ring-primary')}
+            className={cn('relative rounded', target && 'bg-primary/10 ring-2 ring-inset ring-primary')}
             data-root-drop
             onDragOver={(event) => dnd.overRoot(event)}
             onDragLeave={(event) => dnd.leave(event, null)}

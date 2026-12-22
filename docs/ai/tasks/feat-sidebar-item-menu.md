@@ -65,7 +65,7 @@ helpdesk / lead-form policies, each delete with its own confirmation) — not a 
 
 ## Follow-ups
 - **Multi-select (shift-click) + bulk delete in the sidebar tree** — out of scope for #155.
-- **⋯ / right-click menu for boards, lists, plans, helpdesks and lead forms** (rename / delete need per-kind
-  permission flags in the sidebar payload).
+- ~~⋯ / right-click menu for boards, lists, plans, helpdesks and lead forms~~ — done in v1.55.0, see
+  [`feat-sidebar-content-menu.md`](./feat-sidebar-content-menu.md).
 - Rename of the page that is open in another tab doesn't update that tab's title until it reloads (the page tree
   has no live channel, same as moves).

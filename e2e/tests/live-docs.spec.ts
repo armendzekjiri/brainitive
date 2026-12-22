@@ -148,7 +148,10 @@ test.describe('live co-editing of documents', () => {
         // Erin even reloads while it's down: her text comes back from this browser's IndexedDB
         await page.reload();
         await page.getByRole('button', { name: /^(Continue editing|Edit)$/ }).first().click();
-        await expect(docEditor(page)).toContainText('Erin offline.');
+        // patient: with the realtime server down the editor first waits for its connection attempt to
+        // fail, and Firefox on the CI runners needs more than the default 10 s for that (this step
+        // failed in most nightly Firefox runs; locally it takes a few seconds)
+        await expect(docEditor(page)).toContainText('Erin offline.', { timeout: 45_000 });
 
         // back up: both versions merge, nothing is lost. Clients retry with a growing back-off (up to
         // 30 s apart), so on a slow machine the next attempt can come well after the restart.

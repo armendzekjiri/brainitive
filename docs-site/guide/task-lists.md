@@ -13,9 +13,13 @@ Not everything needs a board. **Lists** are simple to-do lists that work like a 
 1. Click **Add content** under the project in the sidebar and choose **List**.
 2. Give it a name and, optionally, a description ("What is this list for?").
 
+## All lists of a project
+
+Click **Lists** in the path at the top of any list to see every list of the project with its progress ("3 of 8 done", overdue tasks in red). **New list** creates another one from there.
+
 ## Add tasks
 
-Type in **Task name — press Enter to add** and press <kbd>Enter</kbd>. The field stays open for the next task.
+Click **Add task**, type the task's name and press <kbd>Enter</kbd>. The field stays open for the next task; <kbd>Esc</kbd> closes it.
 
 Date, person, repeat and reminder are one click away on each task. Drag tasks to put them in order.
 
