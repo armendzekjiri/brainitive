@@ -2771,3 +2771,66 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
   narrowed view); "Done here" counts done rows matching the other filters; the bar shows "N of M tasks".
 - Priorities and labels are per project: the dropdowns group them by slug / lower-case name across projects. List
   tasks have neither (a priority or label filter hides them; "No priority" matches them). My Day ignores the filters.
+
+### Documents — the paperless archive (v1.56.0, feat/documents)
+- **Name:** the module is "Documents" (files: scans, PDFs). Written docs are "Pages". Search has both groups ("Docs" =
+  pages, "Documents" = files); keep new copy clear about which one is meant.
+- **Private means the `local` disk.** Everything else the app stores (attachments, icons, editor uploads) is on the
+  public disk and reachable by URL. Documents are not: `documents/<workspace id>/…` under `storage/app/private`. The
+  `local` disk has `serve => true`, so Laravel registers `/storage/{path}` for it — but only for **signed** links
+  (`Storage::temporaryUrl`), which nothing creates for documents: a plain `/storage/documents/…` answers 403.
+- **`UploadedFile::fake()` reports the type of its name, not its content.** A test that needs content detection
+  (a PDF named `.jpg`, HTML named `.pdf`) must use a real temp file (`DocumentsTestCase::fileWith()`).
+- **Reading text is optional and external.** `TextReader` runs `pdftotext` / `pdftoppm` / `tesseract` through
+  `Process` with array commands (no shell). Missing programs → `text_status = unavailable`, never an error. Tests set
+  `config('documents.tools')` to the list of "installed" programs and fake `Process`; CI has none of the programs, so
+  **e2e journeys must never depend on a document's text**. `Process::fake()` keeps what earlier fakes recorded in the
+  same test: `assertNothingRan()` needs its own test.
+- **A PDF "has text" from 25 letters / digits** in `pdftotext`'s output; below that it is treated as a scan and goes
+  to OCR. `pdftotext` ends every page with a form feed — that is the page count.
+- **The job copies the file out of the disk first** (`readStream` → temp file), so it works on any disk driver. The
+  copy and the rendered pages live in the **system's** temp folder (`TextReader::TEMP_PREFIX`, mode 0600 / 0700) and
+  are removed in `finally` — a worker killed mid-read (seen when the e2e server stops) leaves copies of private files
+  behind, and there nothing of ours has to prune them.
+- **One reader per document** (`WithoutOverlapping`, dropped not released): OCR of a long scan outlasts the queue's
+  `retry_after` (90 s), and a second pickup must not run beside the first. A program that times out or cannot start
+  is a failed read (`TextReader::run` catches everything); when every page fails in tesseract the status is `failed`,
+  not `empty`; a re-read that gets nowhere keeps the text read before.
+- **On a sync queue the job runs after the response** (`Documents::readText`, like `UserDeletion`'s Apple revoke):
+  an upload never waits for OCR. In PHPUnit (console) it runs inline.
+- **Scans:** the browser shrinks each photo to a JPEG (≤ 2200 px, EXIF rotation applied by `createImageBitmap`) and the
+  server only wraps the JPEG bytes into a PDF (`ScanPdf`, DCTDecode, no library, no re-encoding). `capture="environment"`
+  opens the camera on phones; desktop browsers show the file dialog. PHP's default `max_file_uploads` is 20, hence
+  20 pages per scan (`documents.scan.max_pages`).
+- **Inbox ownership is `created_by`.** That is why a document can go back to the inbox only by its uploader, why
+  `handOver()` changes `created_by` of inbox documents only (filed ones keep their uploader's name), and why deleting
+  a collection deletes its documents instead of "moving them to someone's inbox".
+- **Tags change no model of the document:** `Documents::syncTags` touches the document so the search observer
+  re-indexes it; renaming / deleting a tag touches the search entries of its documents (`DocumentTagController`).
+- **Visibility needs no re-index:** the index stores the collection id; who may open which collection is read at
+  query time (`SearchViewer::documentCollectionIds`), so sharing changes apply at once.
+- **Rows can vanish without model events:** deleting an account takes its own workspaces along by cascade
+  (`workspaces.owner_id`), and `e2e:prune` hard-deletes test users. `Document::deleted` never runs then, so both call
+  `Documents::forgetWorkspaces()` afterwards (removes `documents/<workspace id>/` of workspaces that no longer
+  exist). A future purge of soft-deleted workspaces must do the same.
+- **`search_entries.owner_id` is deleted with the account.** A source must set `ownerId` only where the owner decides
+  visibility (a document in an inbox); set on filed documents it removed them from search when their uploader left.
+- **Web only for now:** `SearchTypes::WEB_ONLY` keeps documents out of the App API, the MCP `search` tool and the
+  extension (`SearchService::queryFrom(..., web: true)` is what the web's own search passes; `SearchQuery::withoutTypes`
+  applies it in SQL, so counts agree), and `SidebarPreferences::NAV_WEB_ONLY` keeps the entry out of the apps'
+  navigation. The apps cannot open a document yet, and OCR text of private scans must not reach an AI assistant as a
+  side effect. Lifting it = remove the type from `WEB_ONLY`, add `document` to `FetchTool`, regenerate the OpenAPI spec.
+- **No LIKE over `documents.text`.** The review measured 2.2 s for 6,000 documents. The list's search box matches
+  title, sender, file name, notes and tags with LIKE and takes content matches from the search index
+  (`Documents::contentMatches`, top 50). Lists select `Document::LIST_COLUMNS` (never `text`); `visibleTo` limits its
+  collection subquery to the user's workspaces (else it scans every collection of the installation).
+- **Tag identity is the slug**, and `DocumentTag::slugOf` must be deterministic: names without Latin letters (請求書,
+  emoji) or with symbols that matter ("C++" vs "C#") get a hash suffix from the name. A random fallback created the
+  "same" tag again on every save. Tags are created with `firstOrCreate` (two saves at once).
+- **Uuid route keys need a guard on PostgreSQL:** `Document` / `DocumentCollection::resolveRouteBinding` return null for
+  anything that is not a uuid (a native uuid column answers 22P02 → 500 otherwise); `DocumentTag` the same for non-digits.
+- **PHP drops uploaded files beyond `max_file_uploads` (default 20) before validation.** Scans send their page
+  `count` and the server refuses a mismatch; uploads are sent one request per file.
+- **Inline PDF preview** is the browser's own viewer in an `<iframe>`; where `navigator.pdfViewerEnabled` is false
+  (phones, headless Chromium) the page shows "Open the PDF" instead.
+

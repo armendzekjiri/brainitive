@@ -133,6 +133,10 @@ class Example extends Model
 - **All routes named** (Ziggy depends on it).
 
 ### Security rules (see KNOWLEDGE for the why)
+- **Private files (documents, v1.56.0):** anything that must not be reachable by URL goes on the `local` disk
+  and is served by a controller after its view policy (`DocumentController::file`: fixed `Content-Type` from an
+  allowlist, `nosniff`, `Cache-Control: private, no-store`). The type and extension come from the detected
+  content (`Document::TYPES`), never the client's name. Never put such a file on the `public` disk "for the preview".
 - **Uploads:** store with `App\Support\Uploads::name()` / `imageName()`. Never use
   `getClientOriginalName()` / `getClientOriginalExtension()` in a stored path.
 - **Raw HTML:** React renders it only through `safeHtmlProp()` (`@/lib/sanitize`); server-side

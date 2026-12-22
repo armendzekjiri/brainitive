@@ -2,6 +2,7 @@
 
 namespace App\Support\Privacy;
 
+use App\Models\Document;
 use App\Models\Item;
 use App\Models\Page;
 use App\Models\User;
@@ -116,6 +117,7 @@ final class PersonalDataArchive
         $this->adminAudit();
         $this->guestPortals();
         $this->uploads();
+        $this->documents();
 
         $this->zip->addFromString('README.txt', self::readme());
         $this->json('manifest.json', [
@@ -868,6 +870,62 @@ final class PersonalDataArchive
         ], count: count($entries));
     }
 
+    /**
+     * Documents the person uploaded or scanned (v1.56.0), and the collections they created. Rows are streamed and
+     * files are added from the disk (never as strings): a few hundred megabytes of scans must not sit in memory.
+     */
+    private function documents(): void
+    {
+        $uid = $this->user->id;
+        $collections = DB::table('document_collections as c')->join('workspaces as w', 'w.id', '=', 'c.workspace_id')
+            ->where('c.created_by', $uid)->whereIn('c.workspace_id', $this->workspaceIds)->orderBy('c.id')
+            ->get(['c.name', 'c.description', 'c.visibility', 'c.created_at', 'c.updated_at', 'w.name as workspace'])
+            ->map(fn ($r) => [
+                'name' => $r->name,
+                'workspace' => $r->workspace,
+                'description' => $r->description,
+                'visibility' => $r->visibility,
+                'created_at' => self::ts($r->created_at),
+                'updated_at' => self::ts($r->updated_at),
+            ])->all();
+        $this->json('document_collections.json', $collections);
+
+        $mine = fn () => DB::table('documents as d')->where('d.created_by', $uid)->whereIn('d.workspace_id', $this->workspaceIds);
+        $copy = (int) $mine()->sum('d.size') <= self::MAX_UPLOAD_BYTES;
+        $tags = DB::table('document_document_tag as dt')->join('document_tags as t', 't.id', '=', 'dt.document_tag_id')
+            ->whereIn('dt.document_id', $mine()->select('d.id'))->get(['dt.document_id', 't.name'])->groupBy('document_id');
+        $disk = Storage::disk(Document::DISK);
+
+        $rows = $mine()
+            ->join('workspaces as w', 'w.id', '=', 'd.workspace_id')
+            ->leftJoin('document_collections as c', 'c.id', '=', 'd.collection_id')
+            ->select(['d.id', 'd.title', 'd.original_filename', 'd.path', 'd.mime_type', 'd.size', 'd.document_date', 'd.sender', 'd.notes', 'd.text', 'd.created_at', 'c.name as collection', 'w.name as workspace']);
+
+        $this->jsonRows('documents.json', $rows->lazyById(50, 'd.id', 'id'), function ($r) use ($disk, $copy, $tags) {
+            $file = null;
+            $path = (string) $r->path;
+            if ($copy && $path !== '' && $disk->exists($path)) {
+                $file = 'files/documents/'.$r->id.'-'.self::safeName((string) $r->original_filename, $path);
+                $this->zip->addFile($disk->path($path), $file);
+            }
+
+            return [
+                'title' => $r->title,
+                'workspace' => $r->workspace,
+                'collection' => $r->collection, // null: your inbox
+                'sender' => $r->sender,
+                'document_date' => $r->document_date,
+                'tags' => ($tags[$r->id] ?? collect())->pluck('name')->all(),
+                'notes' => $r->notes,
+                'text' => $r->text,
+                'type' => $r->mime_type,
+                'size_bytes' => (int) $r->size,
+                'uploaded_at' => self::ts($r->created_at),
+                'file' => $file, // null: not copied (see README)
+            ];
+        });
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
     /** @param bool|int $count true = count($data), false = don't count, int = this number */
@@ -1047,6 +1105,10 @@ final class PersonalDataArchive
                                ideas, votes, follows.
         uploads.json           Files you attached to issues; copies are in files/attachments/ (when they add up
                                to 500 MB or less).
+        document_collections.json  Document collections you created.
+        documents.json         Documents you uploaded or scanned: title, sender, date, tags, notes and the text
+                               read from them; copies are in files/documents/ (when they add up to 500 MB or
+                               less; otherwise "file" is empty: download them from Documents or ask us).
         files/                 Your profile photo and your uploaded files.
 
         Not included

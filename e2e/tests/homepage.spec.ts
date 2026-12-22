@@ -5,7 +5,7 @@ import { expect, test } from '../fixtures';
  * The public homepage (Pages/Welcome.tsx) shows what the latest releases shipped (BRAI-98).
  * When a release adds feature cards to the homepage, add their titles here.
  */
-const SPOTLIGHT = ['Brainitive on your desktop', 'One email, not ten', 'Brainitive in your terminal'];
+const SPOTLIGHT = ['Your paper, searchable', 'Brainitive on your desktop', 'One email, not ten'];
 const NEW_FEATURES = [
     'Command line (CLI)',
     'AI agents (MCP)',
@@ -50,6 +50,7 @@ const NEW_FEATURES = [
     'Find anything',
     'Offline mode',
     'Live co-editing',
+    'Paperless documents',
 ];
 const GROUPS = ['Plan & organize', 'Capture & focus', 'Create & write', 'Collaborate & share', 'Customers, leads & billing', 'Insight & planning', 'Connect & automate'];
 

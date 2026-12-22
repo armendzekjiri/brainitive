@@ -10,6 +10,7 @@ use App\Models\Bookmark;
 use App\Models\BookmarkItem;
 use App\Models\Capture;
 use App\Models\Comment;
+use App\Models\Document;
 use App\Models\Helpdesk;
 use App\Models\HelpdeskColumn;
 use App\Models\Item;
@@ -54,6 +55,7 @@ class SearchIndexObserver
         Capture::class => SearchTypes::CAPTURE,
         Attachment::class => SearchTypes::ATTACHMENT,
         TicketAttachment::class => SearchTypes::TICKET_ATTACHMENT,
+        Document::class => SearchTypes::DOCUMENT,
     ];
 
     public function __construct(private readonly SearchIndexer $indexer) {}

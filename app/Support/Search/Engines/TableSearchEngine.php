@@ -70,7 +70,16 @@ abstract class TableSearchEngine implements SearchEngine
                 ->orWhere(fn (Builder $capture) => $capture
                     ->where('e.type', SearchTypes::CAPTURE)
                     ->whereNull('e.project_id')
-                    ->where('e.owner_id', $viewer->userId)))
+                    ->where('e.owner_id', $viewer->userId))
+                // documents: through a collection the viewer may open, or their own inbox (no collection)
+                ->orWhere(fn (Builder $document) => $document
+                    ->where('e.type', SearchTypes::DOCUMENT)
+                    ->whereNull('e.project_id')
+                    ->whereIn('e.workspace_id', $viewer->workspaceIds)
+                    ->where(fn (Builder $place) => $place
+                        ->whereIn('e.container_id', $viewer->documentCollectionIds)
+                        ->orWhere(fn (Builder $inbox) => $inbox->whereNull('e.container_id')->where('e.owner_id', $viewer->userId)))))
+            ->when($query->withoutTypes !== [], fn (Builder $q) => $q->whereNotIn('e.type', $query->withoutTypes))
             ->when($query->projectIds !== [], fn (Builder $q) => $q->whereIn('e.project_id', $query->projectIds))
             // project content by the project's current workspace (an entry's own workspace_id isn't
             // rewritten when a project moves); workspace-level content (snippets, bookmarks) by its own
