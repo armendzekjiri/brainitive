@@ -1750,6 +1750,11 @@ _(Add as discovered — e.g. flaky tests, N+1 hotspots, third-party quirks.)_
   `@font-face` with a URL there stays "loading" for good in Chrome, so `document.fonts.ready` never
   resolves (the print step waited on it and never ran). `exportFontFaces()` inlines the loaded Inter
   subsets as data URLs, and the print script waits at most 2 s.
+- **Pages are addressed by `uuid`, never by `id`.** `route('pages.show', […, page.uuid])`. A link
+  built with the id (`/pages/80`) was a 500 on PostgreSQL ("invalid input syntax for type uuid"):
+  the workspace home did that until v1.55.0. The `page` route binding now answers 404 for anything
+  that is not a UUID, and every query that lists pages for links must select `uuid`
+  (`tests/Feature/Pages/PageAddressTest.php`, e2e `workspace-home.spec.ts`).
 - **`prose` does nothing here.** `@tailwindcss/typography` is not installed, so
   `className="prose prose-sm"` on saved HTML leaves it unstyled (Tailwind's reset even removes list
   bullets and table lines). To show rich text without an editor use `COMMENT_BODY`

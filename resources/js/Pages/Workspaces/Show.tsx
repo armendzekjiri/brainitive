@@ -17,7 +17,7 @@ type DueItem = { id: number; key: string; title: string; due_date: string; board
 type ActivityItem = { id: number; key: string; title: string; updated_at: string; completed_at?: string | null; assignee?: User | null; board?: { slug: string; project?: ProjRef } };
 type PinnedBoard = { id: number; name: string; slug: string; active_count: number; done_count: number; project?: ProjRef };
 type ListItem = { id: number; name: string; slug: string; items_count?: number; updated_at?: string; project?: ProjRef };
-type DocItem = { id: number; name: string; slug: string; icon?: string | null; updated_at?: string; project?: ProjRef };
+type DocItem = { id: number; uuid: string; name: string; slug: string; icon?: string | null; updated_at?: string; project?: ProjRef };
 
 interface Props extends PageProps {
     workspace: Workspace & {
@@ -361,7 +361,7 @@ export default function WorkspacesShow({ workspace, userRole, stats, upcomingDue
                                     {documents.length === 0 ? <EmptyTab text="No pages yet." /> : documents.map((doc) => (
                                         <ContentRow
                                             key={doc.id}
-                                            href={doc.project ? route('pages.show', [workspace.slug, doc.project.slug, doc.id]) : '#'}
+                                            href={doc.project ? route('pages.show', [workspace.slug, doc.project.slug, doc.uuid]) : '#'}
                                             icon={doc.icon ? <PageIcon icon={doc.icon} className="text-lg leading-none" imageClassName="size-5" /> : <FileText className="size-4" />}
                                             title={doc.name}
                                             color={doc.project?.color || '#D97706'}

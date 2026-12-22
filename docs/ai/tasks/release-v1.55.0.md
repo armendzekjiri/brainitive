@@ -10,7 +10,9 @@
 | `feat/outline-style-sidebar` | The Outline-style redesign (sidebar, font, workspace / project pages, documents, boards, lists, captures, comments), the project's Lists overview, inline card creation, the one-page PDF export and the "Star us on GitHub" card. Plan: [`feat-outline-style-sidebar.md`](./feat-outline-style-sidebar.md) |
 | `feat/sidebar-content-menu` | ⋯ / right-click menu on boards, lists, plans, helpdesks and lead forms in the sidebar (GitHub #155, second part). Plan: [`feat-sidebar-content-menu.md`](./feat-sidebar-content-menu.md) |
 
-Both branches were merged locally with `--no-ff`; only this branch is pushed. The feature branch
+| `fix/page-links-on-home` | The workspace home linked to pages by id (`/pages/80`): a 500 on PostgreSQL, already in v1.54.0. Links use the uuid now and a non-UUID page address is a 404. |
+
+All branches were merged locally with `--no-ff`; only this branch is pushed. The feature branch
 started from `main`, so the merge also brings `main`'s merge commits and the dependabot bump of
 `follow-redirects` (PR #139), which `pre-release` did not have yet.
 
