@@ -101,6 +101,24 @@ const WELCOME_FEATURES = [
 
 const CHANGELOG = [
     {
+        version: 'v1.55.0',
+        title: 'A new look: calmer, clearer, and easier to read',
+        tag: 'Feature',
+        date: '2026-12-22',
+        items: [
+            'New look across the app: a softly tinted sidebar with darker, easier-to-read text, the page you are on is highlighted, and names get more room because a row’s buttons only show on hover.',
+            'The workspace home, project page, project settings, captures and the workspaces list use the full width on a clean white page; Pages, Lists, Bookmarks and Snippets on the home are tabs now.',
+            'Documents: the icon sits next to the title, the contents list stays beside the text while you scroll and jumps straight to the heading you click, and tables, quotes and code blocks look cleaner.',
+            'Export as PDF gives one long page in the document’s own design, so nothing is cut in the middle of a table.',
+            'Issue descriptions and comments use the same clean text style; comments show who wrote them and when above the text, and lists, tables and code in them display properly.',
+            'Boards: create a card right in the column — click “+ Create”, type, press Enter, and keep typing for the next one. Cards and columns have a lighter look.',
+            'Task lists look and feel like a to-do app, and every project has a Lists overview with the progress of each list.',
+            'Right-click a board, list, plan, helpdesk or lead form in the sidebar (or use its ⋯) to open it in a new tab, copy its link, rename it, or delete it.',
+            'Pages are called “Pages” everywhere (some places said “Docs” or “Documents”).',
+            'Quick capture and its dialogs are simpler, and a small “Star us on GitHub” card appears once after a week of use — close it and it is gone.',
+        ],
+    },
+    {
         version: 'v1.54.0',
         title: 'Calmer docs and a web app that feels at home on the desktop',
         tag: 'Feature',

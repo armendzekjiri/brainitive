@@ -37,6 +37,8 @@ Every doc, whiteboard and folder in the sidebar has a **⋯** menu. **Right-clic
 
 You only see what you may do: viewers get **Open**, **Open in new tab** and **Copy link**; deleting is for project admins and the item's author.
 
+Boards, lists, plans, helpdesks and lead forms have the same kind of menu: **Open**, **Open in new tab**, **Copy link**, **Pin to sidebar**, **Rename…**, **Settings** (boards and helpdesks), **Duplicate** (plans) and **Delete**. Renaming is for people who can edit the project, deleting for project admins.
+
 ## Writing
 
 Start typing. The page title is edited in place; <kbd>Enter</kbd> jumps into the text.
@@ -121,7 +123,7 @@ A badge **Unpublished changes** reminds you of a pending draft.
 | **Duplicate** | Copy the doc. With subpages you choose: the whole tree or just this doc. |
 | **Extract action items** | Turn meeting notes into issues (uses your workspace's AI) |
 | **Schedule meeting** | A Google Meet or Microsoft Teams meeting for this doc |
-| **Export as Markdown / HTML / PDF** | Download the doc |
+| **Export as Markdown / HTML / PDF** | Download the doc. The PDF is one long page in the doc's own look, so tables and paragraphs are never cut by a page break. In the print window choose **Save as PDF**. |
 | **Delete** | Delete the doc |
 
 ### Watch a doc

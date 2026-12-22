@@ -1,7 +1,7 @@
 # Outline-style sidebar + Inter as the UI font
 
 **Branch:** feat/outline-style-sidebar
-**Status:** built, gate green locally — waiting for the maintainer's look on their machine
+**Status:** done (merged into release/v1.55.0)
 **Started:** 2026-12-22
 **Board card:** — (not created yet: the Brainitive MCP was not signed in in this session)
 
