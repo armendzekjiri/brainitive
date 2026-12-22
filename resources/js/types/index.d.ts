@@ -674,6 +674,8 @@ export type PageProps<
     canManageWorkspace?: boolean;
     /** The open-source repository + cached star count (GithubStars::shared) for the "Star on GitHub" buttons. */
     githubRepo?: { url: string; stars: number | null };
+    /** Show the "Star us on GitHub" card in the sidebar (once, after a week of use). */
+    starPrompt?: boolean;
     /** Running focus timer (BRAI-74), null when none. */
     activeTimer?: ActiveTimer | null;
     /** "New version available" (BRAI-433, UpdateCheck::noticeFor): instance admins of self-hosted installs only. */
