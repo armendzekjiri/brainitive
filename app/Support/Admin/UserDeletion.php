@@ -8,6 +8,7 @@ use App\Models\InstanceAdmin;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Boards\WorkflowRules;
+use App\Support\Documents\Documents;
 use App\Support\Entitlements\WorkspaceMembershipChanged;
 use App\Support\Webhooks\WebhookDispatcher;
 use Illuminate\Contracts\Encryption\DecryptException;
@@ -84,7 +85,14 @@ class UserDeletion
             $appleToken = null; // encrypted with an older APP_KEY: can't be revoked, mustn't block the deletion
         }
 
+        // workspaces that go with the account (the database deletes their rows): their document files must go too
+        $owned = DB::table('workspaces')->where('owner_id', $user->id)->pluck('id');
+
         DB::transaction(function () use ($user) {
+            // documents (v1.56.0): their collections and inbox go to each workspace's owner, like the content below
+            Workspace::whereIn('id', DB::table('workspace_user')->where('user_id', $user->id)->select('workspace_id'))
+                ->get()->each(fn (Workspace $workspace) => Documents::handOver($workspace, (int) $user->id));
+
             foreach (static::ownedContent($user) as $table => $query) {
                 $query->get(['t.id', 'w.owner_id'])
                     ->groupBy('owner_id')
@@ -106,6 +114,8 @@ class UserDeletion
             // rules whose only part was this person stay restricted (locked: nobody may move cards in); others emptied → gone
             WorkflowRules::pruneEmpty();
         });
+
+        Documents::forgetWorkspaces($owned);
 
         Workspace::whereIn('id', $leaves)->get()->each(fn (Workspace $workspace) => WorkspaceMembershipChanged::dispatch($workspace));
 

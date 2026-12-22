@@ -43,6 +43,10 @@ reachable by URL without login), snippets, bookmarks (server fetches page metada
 `Brainitive/1.0`), captures (no prune), plans, task lists, time entries, billing (clients: name,
 email, address, VAT ID, notes; billing settings incl. IBAN/BIC; frozen report snapshots), workload,
 search index (`search_entries`, Postgres FTS — no external search service).
+Documents (v1.56.0, paperless archive): uploaded / scanned files on the **private** disk (`documents/<workspace id>/`,
+served only after the view policy — no public URL), with title, sender, document date, tags, notes and the text read
+from the file (`documents.text`; read on our own server with pdftotext / tesseract — no external OCR service). Deleted
+at once with the document (no trash). Included in the personal data export (`documents.json`, `files/documents/`).
 Soft-deleted rows are **never force-deleted** (open item: purge job / documented trash period).
 
 ## 3. Calendars and meetings — P/C (user's own data: C, (b))

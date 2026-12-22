@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { LayoutGrid, FileText, PencilRuler, BookMarked, BrainCircuit, X, History, Sparkles, GanttChart, ListChecks, CalendarDays, CalendarClock, Bot, Magnet, BookOpen, Terminal } from 'lucide-react';
+import { LayoutGrid, FileText, PencilRuler, BookMarked, BrainCircuit, X, History, Sparkles, GanttChart, ListChecks, CalendarDays, CalendarClock, Bot, Magnet, BookOpen, Terminal, ScanText } from 'lucide-react';
 import { CLI_INSTALL_SH } from '@/lib/cli';
 import { DOCS_URL } from '@/lib/docs';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -97,9 +97,32 @@ const WELCOME_FEATURES = [
         where: `${CLI_INSTALL_SH} · then brainitive login`,
         isNew: true,
     },
+    {
+        icon: ScanText,
+        tone: 'bg-cyan-500/10 text-cyan-600',
+        title: 'Documents (paperless)',
+        description: 'Scan pages with your phone or upload PDFs, sort them into private or shared collections, tag them, and find them by what is written on them.',
+        where: 'Sidebar → Documents',
+        isNew: true,
+    },
 ];
 
 const CHANGELOG = [
+    {
+        version: 'v1.56.0',
+        title: 'Documents: your paper, scanned, sorted and searchable',
+        tag: 'Feature',
+        date: '2026-12-23',
+        items: [
+            'New: Documents, a paperless archive for every workspace (in the sidebar). Upload PDFs and pictures, or drop them onto the page.',
+            'Scan pages: take a picture of each page with your phone and they are saved together as one PDF.',
+            'Collections keep documents that belong together and decide who sees them: private (you and the people you invite) or everyone in the workspace. New documents land in your inbox, which only you can see.',
+            'Tags work across collections, and each document can carry its own date, sender and notes.',
+            'Brainitive reads the text of PDFs and scans, so search finds a document by what is written on it.',
+            'Document files are private: they are stored outside the public folder and only people who may open a document can load its file.',
+            'Self-hosting: the Docker image now includes the programs that read text (poppler-utils, tesseract with English and German). Other installs can add them; without them documents work but are not searched by their content.',
+        ],
+    },
     {
         version: 'v1.55.1',
         title: 'Plans no longer jump while they save',

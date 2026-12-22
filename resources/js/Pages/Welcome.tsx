@@ -78,6 +78,7 @@ import {
     WifiOff,
     UsersRound,
     Terminal,
+    ScanText,
     Laptop,
     type LucideIcon,
 } from 'lucide-react';
@@ -403,6 +404,20 @@ const SPOTLIGHT: {
     shortcut?: string;
 }[] = [
     {
+        key: 'documents',
+        version: 'v1.56',
+        icon: ScanText,
+        color: '#0891B2',
+        title: 'Your paper, searchable',
+        description:
+            'Documents is a paperless archive for every workspace. Scan pages with your phone or drop in PDFs, sort them into collections, tag them, and find any of them by what is written on it.',
+        points: [
+            'Text is read from PDFs and from scans (OCR)',
+            'Private collections, or shared with the whole workspace',
+            'Files stay private: only people who may open a document get its file',
+        ],
+    },
+    {
         key: 'desktop',
         version: 'v1.49',
         icon: Laptop,
@@ -428,20 +443,6 @@ const SPOTLIGHT: {
             'Every entry links straight to its issue or doc',
             'Sign-in, security and customer emails never wait',
             'Self-hosters choose the wait, or turn it off',
-        ],
-    },
-    {
-        key: 'cli',
-        version: 'v1.47',
-        icon: Terminal,
-        color: '#485E72',
-        title: 'Brainitive in your terminal',
-        description:
-            'One command installs the CLI on macOS, Linux and Windows. Capture a thought, create an issue with a screenshot, add tasks, save snippets, search — and let AI agents use your workspace.',
-        points: [
-            CLI_INSTALL_SH,
-            'brainitive capture "ask Dana about Q4"',
-            'brainitive mcp: your account for Claude Code, Cursor & co.',
         ],
     },
 ];
@@ -1092,6 +1093,13 @@ export default function Welcome({
                     title: 'Bookmarks',
                     description:
                         'Save links and resources into collections, with previews fetched for you.',
+                },
+                {
+                    icon: ScanText,
+                    title: 'Paperless documents',
+                    description:
+                        'Scan paper with your phone or upload PDFs, sort them into collections and tags, and search what is written in them.',
+                    isNew: true,
                 },
             ],
         },

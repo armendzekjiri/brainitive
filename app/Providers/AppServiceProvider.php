@@ -9,6 +9,8 @@ use App\Models\BookingPage;
 use App\Models\Bookmark;
 use App\Models\Capture;
 use App\Models\ClientPortal;
+use App\Models\Document;
+use App\Models\DocumentCollection;
 use App\Models\InstanceSettings;
 use App\Models\Item;
 use App\Models\LeadForm;
@@ -31,6 +33,8 @@ use App\Policies\BookingPagePolicy;
 use App\Policies\BookmarkPolicy;
 use App\Policies\CapturePolicy;
 use App\Policies\ClientPortalPolicy;
+use App\Policies\DocumentCollectionPolicy;
+use App\Policies\DocumentPolicy;
 use App\Policies\ItemPolicy;
 use App\Policies\LeadFormPolicy;
 use App\Policies\MeetingPolicy;
@@ -189,6 +193,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ClientPortal::class, ClientPortalPolicy::class); // client portal, team side (v1.42.0, BRAI-73)
         Gate::policy(Meeting::class, MeetingPolicy::class); // online meetings (v1.42.0, BRAI-147)
         Gate::policy(BookingPage::class, BookingPagePolicy::class); // booking pages (v1.45.0, BRAI-158)
+        Gate::policy(DocumentCollection::class, DocumentCollectionPolicy::class); // documents (v1.56.0)
+        Gate::policy(Document::class, DocumentPolicy::class);
         // client billing (v1.38.0): workspace admins only
         Gate::define('manageBilling', [BillingPolicy::class, 'manageBilling']);
 

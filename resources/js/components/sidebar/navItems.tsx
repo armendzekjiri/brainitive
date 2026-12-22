@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Bell, Bookmark, CalendarClock, CalendarDays, ChartColumn, Clock, Code2, Home, Lightbulb, ListTodo, ReceiptText, type LucideIcon } from 'lucide-react';
+import { Bell, Bookmark, CalendarClock, CalendarDays, ChartColumn, Clock, Code2, Home, Lightbulb, ListTodo, ReceiptText, ScanText, type LucideIcon } from 'lucide-react';
 import type { PageProps, SidebarNavKey } from '@/types';
 
 /**
@@ -138,6 +138,17 @@ export function useSidebarNavItems(): SidebarNavItem[] {
             hideable: true,
             hint: 'Code snippet collections',
             palette: { id: 'nav-snippets', label: 'Go to Snippets', description: 'Open your code snippet collections', color: '#1a7f37' },
+        },
+        // Documents (v1.56.0): the paperless archive
+        !!ws && route().has('documents.index') && {
+            key: 'documents',
+            label: 'Documents',
+            icon: ScanText,
+            href: route('documents.index', ws),
+            active: current.startsWith('documents.'),
+            hideable: true,
+            hint: 'Scans and PDFs, sorted and searchable',
+            palette: { id: 'nav-documents', label: 'Go to Documents', description: 'Scans and PDFs, sorted and searchable', keywords: 'paperless scan pdf invoice contract archive files ocr', color: '#0891B2' },
         },
     ];
 

@@ -2124,7 +2124,7 @@ export interface WebhookDelivery {
 
 // ── Customisable sidebar (BRAI-106) ─────────────────────────────────────────
 /** Top-level sidebar entries a user may hide (Home and Inbox are always shown). */
-export type SidebarNavKey = 'my_work' | 'captures' | 'timesheet' | 'billing' | 'insights' | 'calendar' | 'booking_pages' | 'bookmarks' | 'snippets';
+export type SidebarNavKey = 'my_work' | 'captures' | 'timesheet' | 'billing' | 'insights' | 'calendar' | 'booking_pages' | 'bookmarks' | 'snippets' | 'documents';
 /** Project groups in the sidebar; health / workload / releases are single rows (BRAI-286). */
 export type SidebarGroupKey = 'health' | 'workload' | 'releases' | 'boards' | 'lists' | 'plans' | 'helpdesks' | 'lead_forms' | 'pages' | 'whiteboards' | 'folders';
 /** What can be pinned; "page" covers pages, whiteboards and folders. */
@@ -2979,10 +2979,73 @@ export interface OfflineSnapshotRecord<T = unknown> {
 // ── Find anything (BRAI-55, v1.43.0) ─────────────────────────────────────────
 
 /** A content type of the search index (`search_entries.type`). */
-export type SearchType = 'item' | 'comment' | 'page' | 'ticket' | 'plan' | 'task' | 'snippet' | 'bookmark' | 'capture' | 'attachment' | 'ticket_attachment';
+export type SearchType = 'item' | 'comment' | 'page' | 'ticket' | 'plan' | 'task' | 'snippet' | 'bookmark' | 'capture' | 'attachment' | 'ticket_attachment' | 'document';
+
+/* ── Documents (v1.56.0): the paperless archive ───────────────────────────── */
+
+export interface DocumentTagSummary {
+    id: number;
+    name: string;
+    slug: string;
+    color: string;
+    /** Only documents the reader may open are counted. */
+    documents_count?: number;
+}
+
+export type DocumentCollectionVisibility = 'private' | 'workspace';
+
+export interface DocumentCollectionSummary {
+    uuid: string;
+    name: string;
+    description: string | null;
+    color: string | null;
+    visibility: DocumentCollectionVisibility;
+    documents_count: number;
+    /** What the reader is in it: manager (creator, workspace admin), editor or viewer. */
+    access: 'manager' | 'editor' | 'viewer';
+    creator: { id: number; name: string } | null;
+}
+
+/** pending: being read; unavailable: the server has no program for it; empty: nothing written on it. */
+export type DocumentTextStatus = 'pending' | 'ready' | 'empty' | 'unavailable' | 'failed';
+
+/** A stored file of the archive (named so it never shadows the DOM's `Document`). */
+export interface ArchiveDocument {
+    uuid: string;
+    title: string;
+    original_filename: string;
+    mime_type: string;
+    size: number;
+    page_count: number | null;
+    /** The date on the paper (Y-m-d), not the upload date. */
+    document_date: string | null;
+    sender: string | null;
+    text_status: DocumentTextStatus;
+    created_at: string;
+    /** null = the uploader's private inbox. */
+    collection: { uuid: string; name: string; color: string | null; visibility: DocumentCollectionVisibility } | null;
+    tags: DocumentTagSummary[];
+    creator: { id: number; name: string } | null;
+}
+
+export interface ArchiveDocumentDetail extends ArchiveDocument {
+    notes: string | null;
+    text: string;
+    text_truncated: boolean;
+    text_source: 'pdf' | 'ocr' | null;
+    file_url: string;
+    download_url: string;
+}
+
+export interface DocumentCollectionPerson {
+    id: number;
+    name: string;
+    email: string;
+    role: 'viewer' | 'editor';
+}
 
 /** Filter group / tab of the search page (SearchTypes::GROUPS). */
-export type SearchGroup = 'issues' | 'docs' | 'comments' | 'tickets' | 'tasks' | 'plans' | 'snippets' | 'bookmarks' | 'captures' | 'files';
+export type SearchGroup = 'issues' | 'docs' | 'comments' | 'tickets' | 'tasks' | 'plans' | 'snippets' | 'bookmarks' | 'captures' | 'documents' | 'files';
 
 export interface SearchResult {
     /** "type:id" */

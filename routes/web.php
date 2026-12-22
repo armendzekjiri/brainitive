@@ -18,6 +18,9 @@ use App\Http\Controllers\CommandPaletteController;
 use App\Http\Controllers\ContentReferenceController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DesktopDownloadController;
+use App\Http\Controllers\DocumentCollectionController;
+use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\DocumentTagController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\HelpdeskController;
 use App\Http\Controllers\HelpdeskForwardingController;
@@ -389,6 +392,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('snippets/{collection}/snippets', [SnippetController::class, 'storeSnippet'])->name('snippets.snippets.store');
         Route::put('snippets/{collection}/snippets/{snippet}', [SnippetController::class, 'updateSnippet'])->name('snippets.snippets.update');
         Route::delete('snippets/{collection}/snippets/{snippet}', [SnippetController::class, 'destroySnippet'])->name('snippets.snippets.destroy');
+
+        // Documents (workspace level, v1.56.0): the paperless archive. Files are private: only documents.file serves them
+        Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');
+        Route::post('documents', [DocumentController::class, 'store'])->middleware('throttle:60,1,documents.store')->name('documents.store');
+        Route::post('documents/scan', [DocumentController::class, 'scan'])->middleware('throttle:60,1,documents.scan')->name('documents.scan');
+        Route::post('document-collections', [DocumentCollectionController::class, 'store'])->name('documents.collections.store');
+        Route::put('document-collections/{collection}', [DocumentCollectionController::class, 'update'])->name('documents.collections.update');
+        Route::delete('document-collections/{collection}', [DocumentCollectionController::class, 'destroy'])->name('documents.collections.destroy');
+        Route::post('document-collections/{collection}/people', [DocumentCollectionController::class, 'invite'])->name('documents.collections.people.store');
+        Route::put('document-collections/{collection}/people/{user}', [DocumentCollectionController::class, 'updatePerson'])->name('documents.collections.people.update');
+        Route::delete('document-collections/{collection}/people/{user}', [DocumentCollectionController::class, 'removePerson'])->name('documents.collections.people.destroy');
+        Route::put('document-tags/{tag}', [DocumentTagController::class, 'update'])->name('documents.tags.update');
+        Route::delete('document-tags/{tag}', [DocumentTagController::class, 'destroy'])->name('documents.tags.destroy');
+        Route::get('documents/{document}', [DocumentController::class, 'show'])->name('documents.show');
+        Route::put('documents/{document}', [DocumentController::class, 'update'])->name('documents.update');
+        Route::delete('documents/{document}', [DocumentController::class, 'destroy'])->name('documents.destroy');
+        Route::get('documents/{document}/file', [DocumentController::class, 'file'])->name('documents.file');
+        Route::post('documents/{document}/reread', [DocumentController::class, 'reread'])->middleware('throttle:30,1,documents.reread')->name('documents.reread');
 
         // Projects (nested under workspaces) - scoped to workspace
         Route::resource('projects', ProjectController::class)->scoped([

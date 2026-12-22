@@ -194,6 +194,30 @@ Browser notifications. Generate keys with `php artisan webpush:vapid --show`.
 
 Search runs on PostgreSQL and has no settings. See [Search](./search).
 
+## Documents
+
+[Documents](../guide/documents) stores its files on the server's private disk (`storage/app/private/documents`, part
+of the `storage` volume in Docker), never in the public folder. Include it in your [backups](./backups).
+
+To find documents by what is written on them, Brainitive runs three programs on the server. The Docker image has
+them. On a manual install add them with `sudo apt install -y poppler-utils tesseract-ocr tesseract-ocr-deu`
+(one `tesseract-ocr-<language>` package per language you need). Without them documents are stored and listed as
+usual; they are found by title, sender and tags only.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DOCUMENTS_MAX_UPLOAD_KB` | `51200` | Largest file of one upload, in KB (50 MB). PHP's `upload_max_filesize` and `post_max_size` must allow it too |
+| `DOCUMENTS_TEXT` | `true` | `false` never runs the programs below: no text is read from documents |
+| `DOCUMENTS_OCR_LANGUAGES` | `eng+deu` | Languages for text recognition, as tesseract codes joined with `+`. Languages that are not installed are left out |
+| `DOCUMENTS_OCR_MAX_PAGES` | `30` | Pages of a scanned PDF that are read. Text recognition takes a few seconds per page |
+| `DOCUMENTS_TEXT_TIMEOUT` | `120` | Seconds one program may run before it is stopped |
+| `DOCUMENTS_PDFTOTEXT` | `pdftotext` | Program that reads the text of PDFs (poppler-utils). A name on the `PATH` or a full path |
+| `DOCUMENTS_PDFTOPPM` | `pdftoppm` | Program that turns the pages of a scanned PDF into pictures (poppler-utils) |
+| `DOCUMENTS_TESSERACT` | `tesseract` | Program that recognises text in pictures |
+
+Reading the text runs on the [queue](./queue-and-scheduler). With `QUEUE_CONNECTION=sync` it runs right after the
+upload's response instead.
+
 ## Social logins and calendars
 
 Each login button appears only when its client ID and secret are set (for Apple: all four `APPLE_*` values below). Setup guides: [Google](/integrations/google), [Microsoft](/integrations/microsoft), [Apple](/integrations/apple), [GitHub](/integrations/github).

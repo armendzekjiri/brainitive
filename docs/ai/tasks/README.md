@@ -43,6 +43,7 @@ The chosen design; note alternatives if the choice isn't obvious.
 
 | Plan | Status |
 |---|---|
+| [Documents: a paperless archive with collections, tags and searchable scans](./feat-documents.md) | done |
 | [Docker: uploaded icons 404 because storage:link fails as www-data (GitHub #153)](./fix-docker-storage-link.md) | done |
 | [Replacing an existing custom icon does nothing (GitHub #154)](./fix-icon-replace-cache.md) | done |
 | [A real menu on docs, whiteboards and folders in the sidebar (GitHub #155)](./feat-sidebar-item-menu.md) | done |

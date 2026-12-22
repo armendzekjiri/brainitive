@@ -38,6 +38,8 @@ final class SearchQuery
         // titles and keys only (the browser extension's capture token may search titles only)
         public readonly bool $titlesOnly = false,
         public readonly array $workspaceIds = [],
+        /** Types this caller never gets, whatever it asks for (SearchTypes::WEB_ONLY outside the web app). */
+        public readonly array $withoutTypes = [],
     ) {}
 
     /** Something to find: at least one word that isn't excluded. */

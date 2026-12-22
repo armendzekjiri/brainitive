@@ -32,7 +32,7 @@ class NavigationResource extends JsonResource
             'workspace' => new WorkspaceResource($this->resource['workspace']),
             // top-level entries in sidebar order (home, inbox, my_work, captures, timesheet, billing,
             // insights, calendar, booking_pages, bookmarks, snippets); home and inbox are always there
-            'nav' => self::strings(array_merge(['home', 'inbox'], array_diff(SidebarPreferences::NAV, $hidden))),
+            'nav' => self::strings(array_merge(['home', 'inbox'], array_diff(SidebarPreferences::NAV, $hidden, SidebarPreferences::NAV_WEB_ONLY))),
             'hidden_nav' => self::strings($hidden),
             'projects' => NavigationProjectResource::collection($this->resource['projects']),
             // the app's recent[] entries the user can still open, in the app's order
