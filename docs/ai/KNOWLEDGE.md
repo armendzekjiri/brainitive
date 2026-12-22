@@ -1742,6 +1742,44 @@ some clients (ChatGPT connectors) ignore `nextCursor`, so a tool on page 2 would
 
 _(Add as discovered — e.g. flaky tests, N+1 hotspots, third-party quirks.)_
 
+- **Document page: never `scrollIntoView()` something inside the document's scroll area while it
+  scrolls.** The contents list is sticky *inside* that area; `scrollIntoView()` on one of its
+  entries starts a second smooth scroll on the same container and cancels the jump under way.
+  Scroll the list's own box (`[data-toc-scroll]`) by `scrollTop`.
+- **PDF export window: fonts must be inlined.** The window is filled with `document.write()`; a
+  `@font-face` with a URL there stays "loading" for good in Chrome, so `document.fonts.ready` never
+  resolves (the print step waited on it and never ran). `exportFontFaces()` inlines the loaded Inter
+  subsets as data URLs, and the print script waits at most 2 s.
+- **Pages are addressed by `uuid`, never by `id`.** `route('pages.show', […, page.uuid])`. A link
+  built with the id (`/pages/80`) was a 500 on PostgreSQL ("invalid input syntax for type uuid"):
+  the workspace home did that until v1.55.0. The `page` route binding now answers 404 for anything
+  that is not a UUID, and every query that lists pages for links must select `uuid`
+  (`tests/Feature/Pages/PageAddressTest.php`, e2e `workspace-home.spec.ts`).
+- **`prose` does nothing here.** `@tailwindcss/typography` is not installed, so
+  `className="prose prose-sm"` on saved HTML leaves it unstyled (Tailwind's reset even removes list
+  bullets and table lines). To show rich text without an editor use `COMMENT_BODY`
+  (`components/item/ItemDetail.tsx`) or `rich-html`.
+- **Nightly e2e (Firefox / WebKit) — what broke it from v1.54.0 to v1.55.0.** New journeys only run
+  in Chromium before a merge, so a journey that cannot work in another engine turns the nightly red
+  for good. Two did: `timezone-sync.spec.ts` starts the browser with `Asia/Calcutta`, which Firefox
+  refuses ("Invalid timezone ID") — skipped there; and focus mode left on `mousemove` only when
+  `movementX / movementY` were non-zero, which WebKit reports as 0 — it compares pointer positions
+  now. When you add a journey that depends on browser behaviour, run it once with
+  `--project=firefox` and `--project=webkit` (`npx playwright install firefox webkit`).
+- **A redirect after PUT / DELETE keeps the method in the browser.** Our form endpoints answer
+  `redirect()->back()` (302). Inertia turns that into a 303 for its own requests; a plain axios /
+  fetch call follows the 302 with the *same* PUT or DELETE and lands on a 405 ("Could not rename…").
+  PHPUnit does not show this (it does not follow redirects). For a non-Inertia call to such an
+  endpoint use `fetch(url, { redirect: 'manual' })` and treat `response.type === 'opaqueredirect'`
+  as success (`components/sidebar/ContentItemMenu.tsx` `send()`), or give the endpoint a JSON answer.
+- **Sidebar: a bare `group-hover:` matches the whole sidebar.** shadcn's `Sidebar` root carries the
+  unnamed `group` class, so `opacity-0 group-hover:opacity-100` on anything inside shows it as soon
+  as the pointer is anywhere over the sidebar — every row's ⋯ / + at once. Rows use the named
+  `group/row` (`components/sidebar/rows.tsx`) and `group-hover/row:`; the pin uses `group/pin`.
+- **Sidebar e2e contracts:** in a `[data-page-row]` the **first button is the expand / collapse
+  toggle** (`page-move.spec.ts` `expand()`), so row actions come after it; a pinned row's link text
+  ends with the item's name (its icon is inside the link); group headers are buttons named exactly
+  `Boards`, `Pages`, … (the chevron is `aria-hidden`).
 - Lexical/Tiptap/Editor.js all store content as JSON in a `content` column. When adding a
   feature that reads page content, check which editor produced it before parsing.
 - **Scrum boards hide everything outside the active sprint.** If a Scrum board "looks

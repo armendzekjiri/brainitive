@@ -2,163 +2,112 @@ import AppLayout from '@/Layouts/AppLayout';
 import { Head, Link } from '@inertiajs/react';
 import { PageProps, Workspace } from '@/types';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-import { Plus, Users, FolderKanban, ArrowRight, User as UserIcon } from 'lucide-react';
+import { Plus, FolderKanban, ArrowRight } from 'lucide-react';
 import { SetupChecklist } from '@/components/Onboarding/SetupChecklist';
 
 interface Props extends PageProps {
     workspaces: Workspace[];
 }
 
-// Gradient for cover when no header image; fallback color for logo circle
-function getWorkspaceGradient(name: string): string {
-    const gradients = [
-        'from-brand-blue to-brand-slate',
-        'from-brand-slate to-brand-blue',
-        'from-brand-green to-brand-slate',
-        'from-brand-blue to-brand-green',
-        'from-brand-slate to-brand-green',
-        'from-brand-green to-brand-blue',
-    ];
-    return gradients[name.charCodeAt(0) % gradients.length];
-}
+const plural = (count: number, word: string) => `${count} ${word}${count !== 1 ? 's' : ''}`;
+
+// Colour of the initial tile for a workspace without a logo
 function getWorkspaceBg(name: string): string {
     const colors = ['bg-brand-blue', 'bg-brand-slate', 'bg-brand-green', 'bg-brand-blue', 'bg-brand-slate', 'bg-brand-green'];
     return colors[name.charCodeAt(0) % colors.length];
 }
 
-export default function WorkspacesIndex({ auth, workspaces }: Props) {
+/**
+ * All workspaces of the user. A white page across the full width; each workspace is a row: its
+ * logo, name and role, what it is for, and how big it is. A workspace's header image shows as a
+ * small strip at the end of its row.
+ */
+export default function WorkspacesIndex({ workspaces }: Props) {
     return (
         <AppLayout>
             <Head title="Workspaces" />
 
-            <div className="p-8 max-w-6xl mx-auto">
+            <div className="min-h-full bg-card px-6 pb-16 pt-10 md:px-10 xl:px-14">
                 <SetupChecklist />
-                {/* Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6 mb-10">
+                <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl font-bold tracking-tight mb-1">Workspaces</h1>
-                        <p className="text-base text-muted-foreground">
-                            Manage your workspaces and access your projects
+                        <h1 className="text-[28px] font-semibold leading-tight tracking-tight">Workspaces</h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            {workspaces.length === 0
+                                ? 'A workspace holds your projects and the people who work on them.'
+                                : `You are in ${plural(workspaces.length, 'workspace')}. Open one to see its projects.`}
                         </p>
                     </div>
-                    <Link href={route('workspaces.create')}>
-                        <Button size="lg" className="gap-2 shrink-0">
-                            <Plus className="size-5" />
-                            New Workspace
-                        </Button>
-                    </Link>
+                    <Button asChild size="sm" className="h-8 gap-1.5">
+                        <Link href={route('workspaces.create')}><Plus className="size-3.5" />New workspace</Link>
+                    </Button>
                 </div>
 
                 {workspaces.length === 0 ? (
-                    <Card className="border-dashed border-2">
-                        <CardContent className="flex flex-col items-center justify-center py-20">
-                            <div className="size-20 rounded-full bg-primary/10 flex items-center justify-center mb-6">
-                                <FolderKanban className="size-10 text-primary" />
-                            </div>
-                            <h3 className="text-xl font-semibold mb-2">
-                                No workspaces yet
-                            </h3>
-                            <p className="text-muted-foreground text-center max-w-md mb-8 text-base">
-                                Create your first workspace to organize your projects and collaborate with your team.
-                            </p>
-                            <Link href={route('workspaces.create')}>
-                                <Button size="lg" className="gap-2 shrink-0">
-                                    <Plus className="size-5" />
-                                    Create Workspace
-                                </Button>
-                            </Link>
-                        </CardContent>
-                    </Card>
+                    <div className="mt-10 flex flex-col items-center rounded-lg border border-dashed border-border px-6 py-16 text-center">
+                        <div className="mb-4 grid size-12 place-items-center rounded-xl bg-primary/10"><FolderKanban className="size-6 text-primary" /></div>
+                        <h3 className="text-base font-semibold">No workspaces yet</h3>
+                        <p className="mt-1 max-w-md text-sm text-muted-foreground">
+                            Create your first workspace to organize your projects and collaborate with your team.
+                        </p>
+                        <Button asChild className="mt-5 gap-2">
+                            <Link href={route('workspaces.create')}><Plus className="size-4" />Create workspace</Link>
+                        </Button>
+                    </div>
                 ) : (
-                    <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+                    <ul className="mt-8 divide-y divide-border/70 border-y border-border/70" aria-label="Workspaces">
                         {workspaces.map((workspace) => (
-                            <Link
-                                key={workspace.id}
-                                href={route('workspaces.show', workspace.slug)}
-                                className="block h-full group"
-                            >
-                                <Card className="h-full overflow-hidden hover:shadow-xl hover:shadow-primary/5 hover:border-primary/30 transition-all duration-200 border-2">
-                                    {/* Cover / header */}
-                                    <div
-                                        className={`relative h-28 sm:h-32 overflow-hidden ${
-                                            workspace.header_image_display
-                                                ? 'bg-muted'
-                                                : `bg-gradient-to-br ${getWorkspaceGradient(workspace.name)}`
-                                        }`}
+                            <li key={workspace.id}>
+                                <Link
+                                    href={route('workspaces.show', workspace.slug)}
+                                    className="group -mx-3 flex items-center gap-4 rounded-lg px-3 py-4 transition-colors hover:bg-muted/70 focus-visible:bg-muted/70 focus-visible:outline-none"
+                                >
+                                    <span
+                                        className={`grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-border ${workspace.logo_display ? 'bg-card' : getWorkspaceBg(workspace.name)}`}
+                                        aria-hidden="true"
                                     >
-                                        {workspace.header_image_display ? (
-                                            <img
-                                                src={workspace.header_image_display}
-                                                alt=""
-                                                className="absolute inset-0 w-full h-full object-cover"
-                                            />
-                                        ) : null}
-                                        <div className="absolute inset-0 bg-black/10" aria-hidden />
-                                        {/* Logo or initial overlapping the cover */}
-                                        <div
-                                            className={`absolute left-4 -bottom-6 size-14 rounded-xl border-4 border-background shadow-lg flex items-center justify-center shrink-0 ${
-                                                workspace.logo_display ? 'bg-background' : getWorkspaceBg(workspace.name)
-                                            }`}
-                                        >
-                                            {workspace.logo_display ? (
-                                                <img
-                                                    src={workspace.logo_display}
-                                                    alt=""
-                                                    className="size-full rounded-lg object-cover"
-                                                />
-                                            ) : (
-                                                <span className="text-2xl font-bold text-white">
-                                                    {workspace.name.charAt(0).toUpperCase()}
-                                                </span>
+                                        {workspace.logo_display ? (
+                                            <img src={workspace.logo_display} alt="" className="size-full object-cover" />
+                                        ) : (
+                                            <span className="text-xl font-semibold text-white">{workspace.name.charAt(0).toUpperCase()}</span>
+                                        )}
+                                    </span>
+
+                                    <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-2">
+                                            <h3 className="truncate text-base font-semibold leading-snug">{workspace.name}</h3>
+                                            {workspace.pivot?.role && (
+                                                <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium capitalize text-muted-foreground">{workspace.pivot.role}</span>
+                                            )}
+                                        </div>
+                                        <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
+                                            {workspace.description || 'No description'}
+                                        </p>
+                                        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
+                                            <span>{plural(workspace.projects_count ?? 0, 'project')}</span>
+                                            <span aria-hidden="true">·</span>
+                                            <span>{plural(workspace.users_count ?? 0, 'member')}</span>
+                                            {workspace.owner && (
+                                                <>
+                                                    <span aria-hidden="true">·</span>
+                                                    <span className="truncate">Owner: {workspace.owner.name}</span>
+                                                </>
                                             )}
                                         </div>
                                     </div>
-                                    <CardContent className="pt-8 pb-5 px-5">
-                                        <div className="flex items-start justify-between gap-2 mb-2">
-                                            <h3 className="text-lg font-semibold leading-tight truncate group-hover:text-primary transition-colors">
-                                                {workspace.name}
-                                            </h3>
-                                            <ArrowRight className="size-5 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity shrink-0 mt-0.5" />
-                                        </div>
-                                        {workspace.pivot?.role && (
-                                            <Badge variant="secondary" className="mb-3 text-xs">
-                                                {workspace.pivot.role}
-                                            </Badge>
-                                        )}
-                                        <p className="text-sm text-muted-foreground line-clamp-2 min-h-[2.5rem] mb-4">
-                                            {workspace.description || (
-                                                <span className="italic">No description</span>
-                                            )}
-                                        </p>
-                                        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                                            <div className="flex items-center gap-1.5">
-                                                <FolderKanban className="size-4 text-muted-foreground/80" />
-                                                <span>
-                                                    <span className="font-medium text-foreground">{workspace.projects_count ?? 0}</span>
-                                                    {' '}projects
-                                                </span>
-                                            </div>
-                                            <div className="flex items-center gap-1.5">
-                                                <Users className="size-4 text-muted-foreground/80" />
-                                                <span>
-                                                    <span className="font-medium text-foreground">{workspace.users_count ?? 0}</span>
-                                                    {' '}members
-                                                </span>
-                                            </div>
-                                        </div>
-                                        {workspace.owner && (
-                                            <div className="mt-3 pt-3 border-t border-border/50 flex items-center gap-2 text-xs text-muted-foreground">
-                                                <UserIcon className="size-3.5 shrink-0" />
-                                                <span className="truncate">Owner: {workspace.owner.name}</span>
-                                            </div>
-                                        )}
-                                    </CardContent>
-                                </Card>
-                            </Link>
+
+                                    {workspace.header_image_display && (
+                                        <img
+                                            src={workspace.header_image_display}
+                                            alt=""
+                                            className="hidden h-14 w-44 shrink-0 rounded-md border border-border object-cover lg:block"
+                                        />
+                                    )}
+                                    <ArrowRight className="size-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+                                </Link>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 )}
             </div>
         </AppLayout>

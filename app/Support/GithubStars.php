@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -30,6 +31,37 @@ final class GithubStars
     public static function url(): string
     {
         return 'https://github.com/'.self::repository();
+    }
+
+    /** users.onboarding_state key: this user closed (or followed) the "Star us" card */
+    public const PROMPT_DISMISSED_KEY = 'star_prompt_dismissed';
+
+    /** People see the card only after they have used the app for a while. */
+    public const PROMPT_AFTER_DAYS = 7;
+
+    /**
+     * The small "Enjoying Brainitive? Star us on GitHub" card in the sidebar: shown once to somebody
+     * who has had their account for a week, until they close it or follow the link. Never a dialog.
+     */
+    public static function promptFor(?User $user): bool
+    {
+        if (! $user || self::repository() === '') {
+            return false;
+        }
+        if (($user->onboarding_state[self::PROMPT_DISMISSED_KEY] ?? false) === true) {
+            return false;
+        }
+
+        return $user->created_at !== null && $user->created_at->lte(now()->subDays(self::PROMPT_AFTER_DAYS));
+    }
+
+    public static function dismissPrompt(User $user): void
+    {
+        $state = $user->onboarding_state ?? [];
+        $state[self::PROMPT_DISMISSED_KEY] = true;
+        $state[self::PROMPT_DISMISSED_KEY.'_at'] = now()->toIso8601String();
+        $user->onboarding_state = $state;
+        $user->save();
     }
 
     /** @return array{url: string, stars: int|null} the shared `githubRepo` prop */

@@ -1,9 +1,8 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Head, Link, router, useForm } from '@inertiajs/react';
-import { Archive, ArchiveRestore, ArrowRight, ExternalLink, Lightbulb, Lock, Pencil, Search, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRight, ExternalLink, Lightbulb, Link2, Lock, MessageSquareQuote, Pencil, Search, Shapes, Sparkles, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import AppLayout from '@/Layouts/AppLayout';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,9 +13,10 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ConvertCaptureDialog } from '@/components/captures/ConvertCaptureDialog';
-import { openQuickCapture } from '@/components/captures/QuickCaptureDialog';
+import { DetailRow, LINE_FIELD, QUIET_FIELD, openQuickCapture } from '@/components/captures/QuickCaptureDialog';
 import { CAPTURE_TYPES, captureTypeLabel, capturedAgo } from '@/lib/captures';
 import { cn } from '@/lib/utils';
+import { tint } from '@/components/tone';
 import type { Capture, CaptureState, CaptureType, PageProps } from '@/types';
 
 interface Props extends PageProps {
@@ -32,6 +32,11 @@ const STATES: { key: CaptureState; label: string }[] = [
     { key: 'processed', label: 'Processed' },
     { key: 'archived', label: 'Archived' },
 ];
+
+/** The colour of what a capture is meant to become; grey while that is still open. */
+const TYPE_COLORS: Record<CaptureType, string> = { issue: '#0E83DC', task: '#4F9A2E', page: '#D97706', bookmark: '#DB2777', snippet: '#7C3AED' };
+const UNSORTED = '#64748B';
+const CAPTURE_COLOR = '#D97706';
 
 const ACTION_OPTIONS = { preserveScroll: true, preserveState: true } as const;
 
@@ -77,28 +82,31 @@ export default function CapturesIndex({ captures, state, search, counts, paginat
     return (
         <AppLayout>
             <Head title="Captures" />
-            <div className="mx-auto max-w-4xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+            {/* A plain white page across the full width (no colour in the backgrounds here); captures are note cards, as many per row as fit */}
+            <div className="min-h-full bg-card px-6 pb-16 pt-10 md:px-10 xl:px-14">
                 <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div>
-                        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-                            <Lightbulb className="h-6 w-6 text-amber-500" />
-                            Captures
-                        </h1>
-                        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-                            <Lock className="h-3.5 w-3.5" />
-                            Your private inbox — only you can see it. Press
-                            <kbd className="rounded border bg-muted px-1 font-mono text-[11px]">C</kbd>
-                            anywhere to capture.
-                        </p>
+                    <div className="flex min-w-0 items-start gap-4">
+                        <span className="flex size-12 shrink-0 items-center justify-center rounded-xl" style={{ background: tint(CAPTURE_COLOR, 18), color: CAPTURE_COLOR }} aria-hidden="true">
+                            <Lightbulb className="size-6" />
+                        </span>
+                        <div className="min-w-0">
+                            <h1 className="text-[28px] font-semibold leading-tight tracking-tight">Captures</h1>
+                            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+                                <Lock className="h-3.5 w-3.5" />
+                                Your private inbox — only you can see it. Press
+                                <kbd className="rounded border bg-card px-1 font-mono text-[11px]">C</kbd>
+                                anywhere to capture.
+                            </p>
+                        </div>
                     </div>
-                    <Button onClick={openQuickCapture}>
-                        <Lightbulb className="h-4 w-4" />
+                    <Button size="sm" className="h-8 gap-1.5" onClick={openQuickCapture}>
+                        <Lightbulb className="size-3.5" />
                         New capture
                     </Button>
                 </div>
 
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <nav aria-label="Capture lists" className="flex gap-1 rounded-xl bg-muted p-1">
+                <div className="mt-8 flex flex-col-reverse gap-3 border-b border-border sm:flex-row sm:items-end sm:justify-between">
+                    <nav aria-label="Capture lists" className="flex gap-6">
                         {STATES.map((s) => (
                             <Link
                                 key={s.key}
@@ -106,22 +114,22 @@ export default function CapturesIndex({ captures, state, search, counts, paginat
                                 preserveScroll
                                 aria-current={state === s.key ? 'page' : undefined}
                                 className={cn(
-                                    'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
-                                    state === s.key ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                                    '-mb-px flex items-center gap-1.5 border-b-2 pb-2.5 pt-1 text-sm font-medium transition-colors',
+                                    state === s.key ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
                                 )}
                             >
                                 {s.label}
-                                <span className="rounded-full bg-muted-foreground/10 px-1.5 text-xs tabular-nums">{counts[s.key]}</span>
+                                <span className="text-xs tabular-nums text-muted-foreground">{counts[s.key]}</span>
                             </Link>
                         ))}
                     </nav>
-                    <div className="relative sm:w-72">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <div className="relative sm:mb-2 sm:w-72">
+                        <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
                             type="search"
                             aria-label="Search captures"
                             placeholder="Search captures…"
-                            className="pl-9"
+                            className="h-8 bg-card pl-8"
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
                         />
@@ -131,7 +139,7 @@ export default function CapturesIndex({ captures, state, search, counts, paginat
                 {captures.length === 0 ? (
                     <EmptyState state={state} searching={search !== ''} />
                 ) : (
-                    <ul className="space-y-3">
+                    <ul className="mt-6 grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))]">
                         {captures.map((capture) => (
                             <CaptureRow
                                 key={capture.id}
@@ -147,9 +155,9 @@ export default function CapturesIndex({ captures, state, search, counts, paginat
                 )}
 
                 {(pagination.prev || pagination.next) && (
-                    <div className="flex justify-between">
-                        {pagination.prev ? <Link href={pagination.prev} className="text-sm text-primary hover:underline">← Newer</Link> : <span />}
-                        {pagination.next ? <Link href={pagination.next} className="text-sm text-primary hover:underline">Older →</Link> : <span />}
+                    <div className="mt-8 flex justify-between">
+                        {pagination.prev ? <Link href={pagination.prev} className="text-sm font-medium text-foreground/70 hover:text-foreground">← Newer</Link> : <span />}
+                        {pagination.next ? <Link href={pagination.next} className="text-sm font-medium text-foreground/70 hover:text-foreground">Older →</Link> : <span />}
                     </div>
                 )}
             </div>
@@ -186,11 +194,17 @@ function CaptureRow({ capture, onConvert, onEdit, onArchive, onRestore, onDelete
     onDelete: () => void;
 }) {
     const firstLine = capture.text.split('\n')[0].slice(0, 80);
+    const color = capture.intended_type ? TYPE_COLORS[capture.intended_type] : UNSORTED;
+    const iconButton = 'size-8 text-muted-foreground hover:bg-muted hover:text-foreground';
 
     return (
-        <li>
-            <article aria-label={`Capture: ${firstLine}`} className="rounded-2xl border bg-card p-4 shadow-sm">
-                <p className="line-clamp-6 whitespace-pre-wrap break-words text-sm text-foreground">{capture.text}</p>
+        <li className="min-w-0">
+            {/* a plain note card; only its type label carries the colour of what it is meant to become */}
+            <article
+                aria-label={`Capture: ${firstLine}`}
+                className="flex h-full flex-col rounded-lg border border-border bg-card p-4 transition-colors hover:border-foreground/25"
+            >
+                <p className="line-clamp-6 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground">{capture.text}</p>
                 {capture.url && (
                     <a
                         href={capture.url}
@@ -204,7 +218,7 @@ function CaptureRow({ capture, onConvert, onEdit, onArchive, onRestore, onDelete
                 )}
 
                 {capture.target && (
-                    <div className="mt-3 flex items-center gap-2 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800 dark:bg-green-950/30 dark:text-green-200">
+                    <div className="mt-3 flex items-center gap-2 rounded-md bg-green-500/10 px-2.5 py-1.5 text-sm text-green-800 dark:text-green-200">
                         <ArrowRight className="h-4 w-4 shrink-0" />
                         {capture.target.available && capture.target.url ? (
                             <a href={capture.target.url} className="min-w-0 truncate font-medium hover:underline">
@@ -215,42 +229,43 @@ function CaptureRow({ capture, onConvert, onEdit, onArchive, onRestore, onDelete
                                 {captureTypeLabel(capture.target.type)}: {capture.target.title || 'created content'} (no longer available)
                             </span>
                         )}
-                        <span className="hidden min-w-0 truncate text-xs opacity-70 sm:inline">{capture.target.breadcrumb}</span>
+                        <span className="hidden min-w-0 truncate text-xs opacity-70 2xl:inline">{capture.target.breadcrumb}</span>
                     </div>
                 )}
 
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <div className="mr-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        {capture.intended_type && <Badge variant="secondary">{captureTypeLabel(capture.intended_type)}</Badge>}
-                        {capture.source && <span className="max-w-[16rem] truncate">from {capture.source}</span>}
-                        <time dateTime={capture.captured_at ?? undefined} title={capture.captured_at ? new Date(capture.captured_at).toLocaleString() : undefined}>
-                            {capturedAgo(capture.captured_at)}
-                        </time>
-                    </div>
+                <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-4 text-xs text-muted-foreground">
+                    {capture.intended_type && (
+                        <span className="rounded-full px-2 py-0.5 font-medium" style={{ background: tint(color, 14), color }}>{captureTypeLabel(capture.intended_type)}</span>
+                    )}
+                    {capture.source && <span className="max-w-[14rem] truncate">from {capture.source}</span>}
+                    <time dateTime={capture.captured_at ?? undefined} title={capture.captured_at ? new Date(capture.captured_at).toLocaleString() : undefined}>
+                        {capturedAgo(capture.captured_at)}
+                    </time>
+                </div>
+
+                <div className="-mx-1 -mb-1 mt-2 flex items-center gap-0.5">
                     {capture.state === 'inbox' && (
-                        <Button size="sm" onClick={onConvert}>
-                            <Sparkles className="h-4 w-4" />
+                        <Button size="sm" variant="outline" className="ml-1 mr-auto h-8 gap-1.5" onClick={onConvert}>
+                            <Sparkles className="size-3.5" />
                             Organize
                         </Button>
                     )}
-                    <Button size="sm" variant="ghost" onClick={onEdit} aria-label="Edit capture">
+                    <span className="ml-auto" />
+                    <Button size="icon" variant="ghost" className={iconButton} onClick={onEdit} aria-label="Edit capture" title="Edit">
                         <Pencil className="h-4 w-4" />
-                        <span className="hidden sm:inline">Edit</span>
                     </Button>
                     {capture.state === 'archived' ? (
                         <>
-                            <Button size="sm" variant="ghost" onClick={onRestore}>
+                            <Button size="icon" variant="ghost" className={iconButton} onClick={onRestore} aria-label="Restore" title="Restore">
                                 <ArchiveRestore className="h-4 w-4" />
-                                Restore
                             </Button>
-                            <Button size="sm" variant="ghost" onClick={onDelete} aria-label="Delete capture" className="text-destructive hover:text-destructive">
+                            <Button size="icon" variant="ghost" onClick={onDelete} aria-label="Delete capture" title="Delete" className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive">
                                 <Trash2 className="h-4 w-4" />
                             </Button>
                         </>
                     ) : (
-                        <Button size="sm" variant="ghost" onClick={onArchive}>
+                        <Button size="icon" variant="ghost" className={iconButton} onClick={onArchive} aria-label="Archive" title="Archive">
                             <Archive className="h-4 w-4" />
-                            Archive
                         </Button>
                     )}
                 </div>
@@ -284,42 +299,44 @@ function EditCaptureDialog({ capture, onClose }: { capture: Capture | null; onCl
 
     return (
         <Dialog open={capture !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-            <DialogContent className="sm:max-w-lg">
-                <DialogHeader>
-                    <DialogTitle>Edit capture</DialogTitle>
-                    <DialogDescription>Changes only this capture, never content created from it.</DialogDescription>
+            {/* same look as Quick capture: light fill + bottom line on every field */}
+            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl">
+                <DialogHeader className="space-y-1 px-6 pb-1 pt-5 text-left">
+                    <DialogTitle className="text-base">Edit capture</DialogTitle>
+                    <DialogDescription className="text-[13px]">Changes only this capture, never content created from it.</DialogDescription>
                 </DialogHeader>
-                <form onSubmit={submit} className="space-y-4">
-                    <div className="space-y-1.5">
-                        <Label htmlFor="edit-capture-text">Idea</Label>
-                        <Textarea id="edit-capture-text" rows={6} value={form.data.text} onChange={(e) => form.setData('text', e.target.value)} />
-                        {form.errors.text && <p className="text-sm text-destructive">{form.errors.text}</p>}
+                <form onSubmit={submit}>
+                    <div className="px-6 pb-3 pt-3">
+                        <Label htmlFor="edit-capture-text" className="mb-1.5 block text-[13px] font-medium">Idea</Label>
+                        <Textarea
+                            id="edit-capture-text"
+                            rows={6}
+                            value={form.data.text}
+                            onChange={(e) => form.setData('text', e.target.value)}
+                            className={`min-h-[160px] px-3 py-2.5 text-[15px] leading-relaxed md:text-[15px] ${LINE_FIELD}`}
+                        />
+                        {form.errors.text && <p className="mt-1 text-sm text-destructive">{form.errors.text}</p>}
                     </div>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="edit-capture-url">Link</Label>
-                            <Input id="edit-capture-url" type="url" value={form.data.url} onChange={(e) => form.setData('url', e.target.value)} />
-                            {form.errors.url && <p className="text-sm text-destructive">{form.errors.url}</p>}
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="edit-capture-type">Organize as</Label>
+                    <div className="space-y-2 px-6 pb-5 pt-1">
+                        <DetailRow icon={<Link2 />} label="Link" htmlFor="edit-capture-url" error={form.errors.url}>
+                            <Input id="edit-capture-url" type="url" value={form.data.url} onChange={(e) => form.setData('url', e.target.value)} placeholder="https://…" className={QUIET_FIELD} />
+                        </DetailRow>
+                        <DetailRow icon={<Shapes />} label="Organize as" htmlFor="edit-capture-type">
                             <Select value={form.data.intended_type || 'none'} onValueChange={(v) => form.setData('intended_type', v === 'none' ? '' : (v as CaptureType))}>
-                                <SelectTrigger id="edit-capture-type" aria-label="Organize as"><SelectValue /></SelectTrigger>
+                                <SelectTrigger id="edit-capture-type" aria-label="Organize as" className={QUIET_FIELD}><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="none">Not sure yet</SelectItem>
                                     {CAPTURE_TYPES.map((t) => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
                                 </SelectContent>
                             </Select>
-                        </div>
+                        </DetailRow>
+                        <DetailRow icon={<MessageSquareQuote />} label="Source" htmlFor="edit-capture-source" error={form.errors.source}>
+                            <Input id="edit-capture-source" value={form.data.source} onChange={(e) => form.setData('source', e.target.value)} placeholder="e.g. Call with Ana, a Slack thread" className={QUIET_FIELD} />
+                        </DetailRow>
                     </div>
-                    <div className="space-y-1.5">
-                        <Label htmlFor="edit-capture-source">Source</Label>
-                        <Input id="edit-capture-source" value={form.data.source} onChange={(e) => form.setData('source', e.target.value)} />
-                        {form.errors.source && <p className="text-sm text-destructive">{form.errors.source}</p>}
-                    </div>
-                    <DialogFooter className="gap-2 sm:gap-0">
-                        <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-                        <Button type="submit" disabled={form.processing}>Save</Button>
+                    <DialogFooter className="items-center gap-2 border-t border-border/70 bg-muted/30 px-6 py-3 sm:space-x-0">
+                        <Button type="button" variant="ghost" size="sm" className="h-8" onClick={onClose}>Cancel</Button>
+                        <Button type="submit" size="sm" className="h-8" disabled={form.processing}>Save</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -337,8 +354,10 @@ function EmptyState({ state, searching }: { state: CaptureState; searching: bool
                 : 'No archived captures.';
 
     return (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed py-16 text-center">
-            <Lightbulb className="h-8 w-8 text-muted-foreground" />
+        <div className="flex flex-col items-center gap-3 py-20 text-center">
+            <span className="flex size-12 items-center justify-center rounded-xl" style={{ background: tint(CAPTURE_COLOR, 14), color: CAPTURE_COLOR }} aria-hidden="true">
+                <Lightbulb className="size-6" />
+            </span>
             <p className="max-w-sm text-sm text-muted-foreground">{text}</p>
         </div>
     );

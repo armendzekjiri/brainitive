@@ -165,13 +165,14 @@ function PageIconPicker({ value, onChange }: { value: string; onChange: (val: st
             <button
                 type="button"
                 onClick={() => setOpen(true)}
-                className="group relative -ml-1.5 size-14 flex items-center justify-center text-5xl hover:bg-accent rounded-xl transition-colors"
+                className="group relative flex size-10 items-center justify-center rounded-lg text-[32px] leading-none transition-colors hover:bg-muted"
                 title="Change icon"
+                aria-label="Change icon"
             >
                 {isImage
-                    ? <img src={value} className="size-12 rounded-lg object-cover" alt="icon" />
+                    ? <img src={value} className="size-9 rounded-md object-cover" alt="" />
                     : <span>{value || '📄'}</span>}
-                <span className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 group-hover:opacity-100 rounded-xl transition-opacity text-white text-xs font-medium">
+                <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/50 text-[11px] font-medium text-white opacity-0 transition-opacity group-hover:opacity-100">
                     Edit
                 </span>
             </button>
@@ -259,7 +260,8 @@ function PageIconPicker({ value, onChange }: { value: string; onChange: (val: st
 }
 
 // `doc-title`: same typeface + text colour as the body (resources/css/app.css, BRAI-466)
-const PAGE_TITLE_CLASS = 'doc-title text-[2.25rem] font-bold leading-[1.2] md:text-[2.5rem]';
+// Outline's title: 36px at weight 600 on a 1.25 line
+const PAGE_TITLE_CLASS = 'doc-title text-[2rem] font-semibold leading-[1.25] md:text-[2.25rem]';
 
 // Page title — edited in place like Outline; Enter jumps into the body
 function PageTitleInput({
@@ -528,11 +530,21 @@ function PageTableOfContents({ headings, headerOffset, scrollRoot }: {
     const [activeId, setActiveId] = useState<string>('');
     const tocRef = useRef<HTMLDivElement>(null);
 
-    // Auto-scroll TOC to keep active item visible
+    // while a click on an entry scrolls the document there, the headings passing by must not take over
+    const jumpUntilRef = useRef(0);
+
+    // Keep the active entry visible in the list. Only the list's own box is scrolled, by hand:
+    // scrollIntoView() would also scroll the document (the list sits inside it, sticky) and cut off
+    // a jump that is still on its way — the page then stopped at every heading in between.
     useEffect(() => {
         if (!activeId || !tocRef.current) return;
         const el = tocRef.current.querySelector<HTMLElement>(`[data-toc-id="${activeId}"]`);
-        if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        const box = tocRef.current.closest<HTMLElement>('[data-toc-scroll]');
+        if (!el || !box) return;
+        const item = el.getBoundingClientRect();
+        const frame = box.getBoundingClientRect();
+        if (item.top < frame.top + 8) box.scrollTop -= frame.top + 8 - item.top;
+        else if (item.bottom > frame.bottom - 8) box.scrollTop += item.bottom - (frame.bottom - 8);
     }, [activeId]);
 
     useEffect(() => {
@@ -560,6 +572,7 @@ function PageTableOfContents({ headings, headerOffset, scrollRoot }: {
                     }
                 });
 
+                if (Date.now() < jumpUntilRef.current) return;
                 if (visibleAbove.size > 0) {
                     const lastAbove = Math.max(...visibleAbove);
                     const nextIdx = lastAbove + 1 < els.length ? lastAbove + 1 : lastAbove;
@@ -588,17 +601,23 @@ function PageTableOfContents({ headings, headerOffset, scrollRoot }: {
         );
         const el = els[h.index];
         if (!el) return;
-        // Let the browser figure out the scroll container - works with any overflow element
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // go straight to the clicked heading and mark it right away
+        jumpUntilRef.current = Date.now() + 1200;
+        setActiveId(h.id);
+        const root = scrollRoot?.current;
+        if (root) {
+            const top = el.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop - 24;
+            root.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        } else {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
     };
 
+    // Outline's contents list: plain text links, 10px in per level, the current heading in the accent colour
     return (
-        <div className="w-56">
-            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground mb-3 px-2">
-                <ListIcon className="size-3.5" />
-                <span>On this page</span>
-            </div>
-            <nav ref={tocRef} className="space-y-0.5">
+        <div className="w-full">
+            <h3 className="mb-3 text-[13px] font-semibold text-muted-foreground">On this page</h3>
+            <nav ref={tocRef} aria-label="On this page" className="space-y-2">
                 {headings.map((h) => {
                     const depth = h.level - minLevel;
                     const isActive = activeId === h.id;
@@ -607,23 +626,15 @@ function PageTableOfContents({ headings, headerOffset, scrollRoot }: {
                             key={h.id}
                             data-toc-id={h.id}
                             onClick={() => scrollTo(h)}
+                            aria-current={isActive ? 'location' : undefined}
                             className={cn(
-                                'relative flex items-center w-full text-left rounded-md border-l-2 border-transparent transition-colors',
-                                'hover:bg-accent/60 hover:text-accent-foreground',
-                                depth === 0 && 'text-sm font-medium py-1 px-2',
-                                depth === 1 && 'text-[13px] py-0.5',
-                                depth >= 2 && 'text-xs py-0.5',
-                                isActive
-                                    ? 'border-primary text-foreground bg-transparent'
-                                    : depth === 0 ? 'text-foreground/80' : 'text-muted-foreground',
+                                'block w-full truncate text-left text-sm leading-snug transition-colors hover:text-primary focus-visible:outline-none focus-visible:underline',
+                                isActive ? 'font-semibold text-primary' : depth === 0 ? 'text-foreground/85' : 'text-foreground/65',
                             )}
-                            style={{ paddingLeft: `${8 + depth * 14}px` }}
+                            style={{ paddingLeft: `${depth * 10}px` }}
                             title={h.text}
                         >
-                            {depth > 0 && (
-                                <span className="mr-1.5 shrink-0 text-muted-foreground/40">{'–'.repeat(depth)}</span>
-                            )}
-                            <span className="truncate">{h.text || 'Untitled'}</span>
+                            {h.text || 'Untitled'}
                         </button>
                     );
                 })}
@@ -652,27 +663,132 @@ function downloadBlob(filename: string, content: string, mimeType: string) {
     URL.revokeObjectURL(url);
 }
 
+// The exported document (HTML download and PDF) in the look of the document page: same sizes,
+// quote bar, rounded tables and bordered code as `.lexical-doc` in app.css, written for plain tags
+// because the export has no app stylesheet.
 const EXPORT_HTML_STYLES = `
-  body{font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:860px;margin:0 auto;padding:48px 32px;color:#1a1a1a;line-height:1.7}
-  h1{font-size:2.25rem;font-weight:700;margin:2rem 0 .5rem}
-  h2{font-size:1.5rem;font-weight:600;margin:1.75rem 0 .4rem}
-  h3{font-size:1.25rem;font-weight:600;margin:1.5rem 0 .3rem}
-  h4,h5,h6{font-weight:600;margin:1.25rem 0 .25rem}
-  p{margin:.75rem 0}
-  ul,ol{padding-left:1.5rem;margin:.75rem 0}
-  li{margin:.25rem 0}
-  code{background:#f3f4f6;padding:.15em .4em;border-radius:4px;font-size:.875em;font-family:'JetBrains Mono','Fira Code',monospace}
-  pre{background:#1e1e2e;color:#cdd6f4;padding:1rem 1.25rem;border-radius:8px;overflow-x:auto;font-size:.875rem;line-height:1.6}
-  pre code{background:none;padding:0;color:inherit}
-  blockquote{border-left:4px solid #0E83DC;margin:1rem 0;padding:.5rem 1rem;background:#f0f7ff;color:#374151;font-style:italic}
-  table{border-collapse:collapse;width:100%;margin:1rem 0}
-  th,td{border:1px solid #e5e7eb;padding:.5rem .75rem;text-align:left}
-  th{background:#f9fafb;font-weight:600}
-  a{color:#0E83DC;text-decoration:underline}
-  hr{border:none;border-top:1px solid #e5e7eb;margin:2rem 0}
+  html{background:#fff}
+  body{margin:0;font-family:'Inter Variable',Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:16px;line-height:1.65;color:#14161c;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .doc{box-sizing:border-box;max-width:794px;margin:0 auto;padding:56px 64px 72px}
+  .doc>:first-child{margin-top:0}
+  .doc-title{display:flex;align-items:flex-start;gap:12px;font-size:36px;font-weight:600;line-height:1.25;letter-spacing:-.02em;margin:0 0 28px}
+  .doc-title .icon{flex:none;font-size:32px;line-height:45px}
+  .doc-title img.icon{width:36px;height:36px;margin-top:5px;border-radius:6px;object-fit:cover}
+  h1,h2,h3,h4,h5,h6{font-weight:600;line-height:1.3;letter-spacing:-.012em;margin:1.5em 0 .3em}
+  h1{font-size:28px}h2{font-size:22px}h3{font-size:18px;margin-top:1.4em}h4,h5,h6{font-size:16px;margin-top:1.3em}
+  p{margin:.6em 0}
+  :is(h1,h2,h3,h4)+:is(p,ul,ol){margin-top:.3em}
+  ul,ol{margin:.6em 0;padding-left:1.6em}
+  li{margin:.25em 0 0;padding-left:.2em}
+  li::marker{color:#6b7280}
+  li[role=checkbox]{list-style:none;position:relative;margin-left:-1.6em;padding-left:1.75em}
+  li[role=checkbox]::before{content:"";position:absolute;left:0;top:.32em;width:14px;height:14px;border:1.5px solid #9aa5b1;border-radius:4px;box-sizing:border-box}
+  li[role=checkbox][aria-checked=true]::before{background:#0E83DC;border-color:#0E83DC}
+  li[role=checkbox][aria-checked=true]::after{content:"";position:absolute;left:4.5px;top:calc(.32em + 2px);width:4px;height:7px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+  li[role=checkbox][aria-checked=true]{color:#6b7280;text-decoration:line-through}
+  blockquote{position:relative;margin:.75em 0;padding:8px 10px 8px 1.5em}
+  blockquote::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;border-radius:1px;background:#dae1e9}
+  blockquote>p{margin:0}
+  a{color:inherit;font-weight:500;text-decoration:underline;text-decoration-color:rgba(20,22,28,.35);text-decoration-thickness:1px;text-underline-offset:.15em}
+  code{font-family:'JetBrains Mono',Menlo,Consolas,monospace;font-size:.875em;background:#f4f7fa;border:1px solid #e8ebed;border-radius:4px;padding:.1em .35em}
+  pre{font-family:'JetBrains Mono',Menlo,Consolas,monospace;font-size:14px;line-height:1.5;background:#f4f7fa;border:1px solid #e8ebed;border-radius:6px;padding:12px 16px;margin:.75em 0;white-space:pre-wrap;word-break:break-word;color:#14161c}
+  pre code{background:none;border:0;padding:0;font-size:inherit}
+  table{border-collapse:separate;border-spacing:0;width:100%;border:1px solid #dae1e9;border-radius:6px;margin:.75em 0;font-size:15px}
+  th,td{border-left:1px solid #dae1e9;border-top:1px solid #dae1e9;padding:6px 10px;text-align:left;vertical-align:top;line-height:1.5}
+  th p,td p{margin:0}
+  tr>:first-child{border-left:0}
+  tr:first-child>*{border-top:0}
+  th{background:#f4f6f9;color:#4b5563;font-weight:500}
+  tr:first-child>:first-child{border-top-left-radius:5px}tr:first-child>:last-child{border-top-right-radius:5px}
+  tr:last-child>:first-child{border-bottom-left-radius:5px}tr:last-child>:last-child{border-bottom-right-radius:5px}
+  details{border:1px solid #dae1e9;border-radius:6px;margin:.75em 0}
+  summary{padding:8px 12px;font-weight:500;background:#f4f6f9;border-radius:5px}
+  details>div{padding:2px 12px 8px;border-top:1px solid #dae1e9}
+  .poll{border:1px solid #dae1e9;border-radius:6px;padding:10px 16px;margin:.75em 0}
+  hr{border:0;border-top:1px solid #dae1e9;margin:1.25em 0}
   img{max-width:100%;border-radius:6px}
-  @media print{@page{margin:20mm 25mm}body{max-width:none;padding:0}}
+  /* PDF: the sheet is as wide as A4, so what is measured on screen is what prints */
+  html.pdf,html.pdf body{width:210mm}
+  html.pdf .doc{width:210mm;max-width:none;margin:0;padding:18mm 20mm 20mm}
+  @page{size:A4;margin:16mm 0}
+  @media print{h1,h2,h3,h4{break-after:avoid}tr,pre,blockquote,details,img,li,.poll{break-inside:avoid}}
 `;
+
+/*
+ * Runs in the PDF window. One long page instead of A4 sheets (a page break never lands in the
+ * middle of a table or a paragraph): the sheet is laid out at A4 width, measured, and the paper is
+ * set to exactly that height before printing. Past the PDF format's own limit (200 inches) it stays
+ * on A4, where the print rules above keep blocks together.
+ */
+const EXPORT_PDF_SCRIPT = `
+  window.onload = function () {
+    var print = function () {
+      var all = document.querySelectorAll('details');
+      for (var i = 0; i < all.length; i++) all[i].open = true;
+      var height = (document.querySelector('.doc').getBoundingClientRect().height + 4) * 25.4 / 96;
+      if (height <= 5000) {
+        var style = document.createElement('style');
+        style.textContent = '@page{size:210mm ' + Math.max(60, height).toFixed(2) + 'mm;margin:0}';
+        document.head.appendChild(style);
+      }
+      window.onafterprint = function () { window.close(); };
+      window.print();
+    };
+    // wait for the fonts, but never longer than a moment: the height is measured with them
+    var started = false;
+    var start = function () { if (started) return; started = true; print(); };
+    var ready = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    ready.then(function () { setTimeout(start, 80); }, start);
+    setTimeout(start, 2000);
+  };
+`;
+
+/**
+ * The Inter font faces this page has loaded, with the font files inlined as data URLs, so the
+ * export window shows the same typeface. Inlined on purpose: in a window written with
+ * document.write() a font fetched by URL never finishes loading (it stayed "loading" in Chrome).
+ */
+async function exportFontFaces(): Promise<string> {
+    const squash = (range: string) => range.replace(/\s+/g, '').toLowerCase();
+    const loaded = new Set(
+        Array.from(document.fonts)
+            .filter((face) => face.status === 'loaded' && /Inter Variable/.test(face.family))
+            .map((face) => squash(face.unicodeRange)),
+    );
+    const faces: Promise<string>[] = [];
+    for (const sheet of Array.from(document.styleSheets)) {
+        let rules: CSSRuleList;
+        try { rules = sheet.cssRules; } catch { continue; } // a stylesheet from another origin
+        for (const rule of Array.from(rules)) {
+            if (!(rule instanceof CSSFontFaceRule) || !/Inter Variable/.test(rule.style.getPropertyValue('font-family'))) continue;
+            const range = rule.style.getPropertyValue('unicode-range');
+            if (!loaded.has(squash(range))) continue; // a subset (Cyrillic, Greek, …) this document does not use
+            const url = /url\((['"]?)([^'")]+)\1\)/.exec(rule.style.getPropertyValue('src'))?.[2];
+            if (!url) continue;
+            faces.push((async () => {
+                const blob = await (await fetch(new URL(url, sheet.href ?? document.baseURI).href)).blob();
+                const data = await new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve(String(reader.result));
+                    reader.onerror = () => reject(reader.error);
+                    reader.readAsDataURL(blob);
+                });
+                return `@font-face{font-family:'Inter Variable';font-style:${rule.style.getPropertyValue('font-style') || 'normal'};font-weight:${rule.style.getPropertyValue('font-weight') || '100 900'};src:url(${data}) format('woff2');unicode-range:${range || 'U+0-10FFFF'}}`;
+            })());
+        }
+    }
+    // a font that cannot be read is left out: the export then uses the system font
+    return (await Promise.all(faces.map((face) => face.catch(() => '')))).join('');
+}
+
+/** The document as the export shows it: the icon on the title's line, then the content. */
+function exportBody(title: string, icon: string, html: string): string {
+    const escape = (text: string) => text.replace(/[<>"'&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '&': '&amp;' }[c]!));
+    const isImage = icon.startsWith('data:image/') || icon.startsWith('http') || icon.startsWith('/');
+    const iconHtml = isImage ? `<img class="icon" src="${escape(icon)}" alt="">` : `<span class="icon">${escape(icon)}</span>`;
+    return `<main class="doc"><h1 class="doc-title">${iconHtml}<span>${escape(title)}</span></h1>${html}</main>`;
+}
+
 
 type DraftChanges = { content?: string; name?: string; icon?: string };
 
@@ -720,6 +836,8 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
     const [isPublishing, setIsPublishing] = useState(false);
     const [lastSaved, setLastSaved] = useState<Date | null>(null);
     const [headings, setHeadings] = useState<TocHeading[]>([]);
+    // the contents list shows for docs with headings (not whiteboards, not folders)
+    const showToc = page.type === 'page' && !isExcalidrawPage(page.content) && headings.length > 0;
     // Full width by default (v1.42.0); a document remembers "Exit full width" per browser
     const [isFullWidth, setIsFullWidth] = useState(() => {
         try { return localStorage.getItem(`page-full-width-${page.uuid}`) !== 'false'; } catch { return true; }
@@ -754,9 +872,15 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
             if (!(e.target instanceof Element) || !e.target.closest('.lexical-doc')) return;
             setFocus(true);
         };
+        // The pointer really moved when its position changed. Browsers also fire mousemove while the
+        // text scrolls under a resting pointer (same position), and that must not end focus mode.
+        // Not movementX / movementY: WebKit reports 0 for them on some moves, so the header never
+        // came back there (the nightly WebKit run failed on it from v1.54.0 on).
+        let last: { x: number; y: number } | null = null;
         const onMouseMove = (e: MouseEvent) => {
-            // ignore the synthetic zero-distance moves some browsers fire while typing
-            if (e.movementX !== 0 || e.movementY !== 0) setFocus(false);
+            const moved = last !== null && (e.clientX !== last.x || e.clientY !== last.y);
+            last = { x: e.clientX, y: e.clientY };
+            if (moved) setFocus(false);
         };
         window.addEventListener('keydown', onKeyDown, true);
         window.addEventListener('mousemove', onMouseMove);
@@ -1056,14 +1180,15 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
     [page.content, isEditing]);
 
     const exportTitle = (isEditing ? formData.name : page.name) || 'Untitled';
+    const exportIcon = (isEditing ? formData.icon : page.icon) || '📄';
 
     const handleExportHtml = useCallback(() => {
         const html = getExportHtml();
         const title = exportTitle;
         const safe = title.replace(/[<>"'&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '&': '&amp;' }[c]!));
-        const full = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${safe}</title>\n<style>${EXPORT_HTML_STYLES}</style>\n</head>\n<body>\n<h1>${safe}</h1>\n${html}\n</body>\n</html>`;
+        const full = `<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>${safe}</title>\n<style>${EXPORT_HTML_STYLES}</style>\n</head>\n<body>\n${exportBody(title, exportIcon, html)}\n</body>\n</html>`;
         downloadBlob(`${title}.html`, full, 'text/html');
-    }, [exportTitle, getExportHtml]);
+    }, [exportTitle, exportIcon, getExportHtml]);
 
     const handleExportMarkdown = useCallback(() => {
         const html = getExportHtml();
@@ -1081,14 +1206,23 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
         const html = getExportHtml();
         const title = exportTitle;
         const safe = title.replace(/[<>"'&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '&': '&amp;' }[c]!));
+        // opened right away (a window opened later would be blocked as a pop-up), filled once the fonts are read
         const win = window.open('', '_blank');
         if (!win) return;
-        win.document.write(
-            `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${safe}</title><style>${EXPORT_HTML_STYLES}</style></head>` +
-            `<body><h1>${safe}</h1>${html}<script>window.onload=function(){window.print();window.onafterprint=function(){window.close();};};<\/script></body></html>`
-        );
+        win.document.write(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${safe}</title></head><body><p style="font:14px sans-serif;padding:24px;color:#555">Preparing the PDF…</p></body></html>`);
         win.document.close();
-    }, [exportTitle, getExportHtml]);
+        const icon = exportIcon;
+        void exportFontFaces().catch(() => '').then((fonts) => {
+            if (win.closed) return;
+            // one long page in the document's own design (EXPORT_PDF_SCRIPT sets the paper to the content's height)
+            win.document.open();
+            win.document.write(
+                `<!DOCTYPE html><html lang="en" class="pdf"><head><meta charset="UTF-8"><title>${safe}</title><style>${fonts}${EXPORT_HTML_STYLES}</style></head>` +
+                `<body>${exportBody(title, icon, html)}<script>${EXPORT_PDF_SCRIPT}<\/script></body></html>`
+            );
+            win.document.close();
+        });
+    }, [exportTitle, exportIcon, getExportHtml]);
 
     const handleUpdateName = (name: string) => {
         setFormData(prev => ({ ...prev, name }));
@@ -1614,7 +1748,8 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
                     </div>
                 </div>
 
-                {/* Two-panel row: content | TOC — each scrolls independently */}
+                {/* One scrolling area, like Outline: the document column sits in the middle and the contents
+                    list stays beside it while you scroll (the scrollbar is at the window's edge) */}
                 <div className="flex-1 overflow-hidden flex">
 
                     {/* Page content panel */}
@@ -1623,9 +1758,16 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
                         className="flex-1 overflow-y-auto bg-card text-card-foreground"
                         onScroll={(e) => setIsScrolled(e.currentTarget.scrollTop > 4)}
                     >
+                      <div className={cn(
+                          showToc && 'xl:grid',
+                          showToc && (isFullWidth
+                              ? 'xl:grid-cols-[minmax(0,1fr)_17rem]'
+                              : 'xl:grid-cols-[minmax(0,1fr)_minmax(0,54rem)_minmax(17rem,1fr)] 2xl:grid-cols-[minmax(0,1fr)_minmax(0,58rem)_minmax(17rem,1fr)]'),
+                      )}>
                         <div className={cn(
-                            "doc-surface mx-auto px-6 pt-12 pb-24 md:px-16",
-                            !isFullWidth && "max-w-[54rem]",
+                            "doc-surface mx-auto w-full px-6 pt-12 pb-24 md:px-16",
+                            !isFullWidth && "max-w-[54rem] 2xl:max-w-[58rem]",
+                            !isFullWidth && showToc && "xl:col-start-2",
                             isFullWidth && "max-w-none xl:px-24"
                         )}>
                             {/* Live co-editing (BRAI-54) */}
@@ -1704,15 +1846,16 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
                                 />
                             )}
 
-                            {/* Icon, title and meta */}
-                            <div className="mb-6">
-                                <div className="mb-3">
+                            {/* Icon, title and meta. The icon sits on the title's line, in the gutter left of it
+                                (above the title on phones, where there is no gutter) */}
+                            <div className="relative mb-6">
+                                <div className="mb-2 flex size-10 items-center justify-center md:absolute md:-left-[52px] md:top-[3px] md:mb-0" data-doc-icon>
                                     {isEditing && !liveBusy && (!isLive || live.canEdit) ? (
                                         <PageIconPicker value={displayIcon} onChange={handleUpdateIcon} />
                                     ) : (
                                         (displayIcon.startsWith('data:') || displayIcon.startsWith('http') || displayIcon.startsWith('/'))
-                                            ? <img src={displayIcon} className="size-12 rounded-lg object-cover" alt="icon" />
-                                            : <span className="block text-5xl leading-none">{displayIcon}</span>
+                                            ? <img src={displayIcon} className="size-9 rounded-md object-cover" alt="icon" />
+                                            : <span className="block text-[32px] leading-none">{displayIcon}</span>
                                     )}
                                 </div>
                                 {isEditing && !liveBusy && (!isLive || live.canEdit) ? (
@@ -1927,18 +2070,21 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
                                 />
                             )}
                         </div>
-                    </div>
 
-                    {/* TOC panel — own scroll, naturally aligned next to content */}
-                    {page.type === 'page' && !isExcalidrawPage(page.content) && headings.length > 0 && (
-                        <div className="hidden xl:flex w-64 shrink-0 flex-col bg-card overflow-y-auto overflow-x-hidden px-5 pt-14">
-                            <PageTableOfContents
-                                headings={headings}
-                                headerOffset={0}
-                                scrollRoot={contentPanelRef}
-                            />
-                        </div>
-                    )}
+                        {/* Contents: in the column right of the document, sticky while the page scrolls */}
+                        {showToc && (
+                            <aside className="hidden min-w-0 xl:block">
+                                <div data-toc-scroll className="sticky top-0 max-h-[calc(100dvh-7rem)] w-[17rem] overflow-y-auto overflow-x-hidden pb-8 pl-2 pr-6 pt-[4.5rem]">
+                                    <PageTableOfContents
+                                        headings={headings}
+                                        headerOffset={0}
+                                        scrollRoot={contentPanelRef}
+                                    />
+                                </div>
+                            </aside>
+                        )}
+                      </div>
+                    </div>
 
                 </div>{/* end panels row */}
             </div>

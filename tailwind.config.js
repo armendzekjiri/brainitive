@@ -16,7 +16,7 @@ export default {
     	extend: {
     		fontFamily: {
     			sans: [
-    				'Hanken Grotesk',
+    				'Inter Variable',
     				'Inter',
                     ...defaultTheme.fontFamily.sans
                 ],
@@ -89,8 +89,10 @@ export default {
     				foreground: 'hsl(var(--sidebar-foreground))',
     				primary: 'hsl(var(--sidebar-primary))',
     				'primary-foreground': 'hsl(var(--sidebar-primary-foreground))',
+    				muted: 'hsl(var(--sidebar-muted))',
     				accent: 'hsl(var(--sidebar-accent))',
     				'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
+    				active: 'hsl(var(--sidebar-active))',
     				border: 'hsl(var(--sidebar-border))',
     				ring: 'hsl(var(--sidebar-ring))'
     			}

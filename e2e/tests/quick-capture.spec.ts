@@ -157,9 +157,9 @@ test.describe('organize a capture', () => {
         await createCapture(page, `# ${title}\n\n${body}`);
         await openCaptures(page, title);
 
-        const dialog = await organize(page, `# ${title}`, 'Doc', WS, 'Website');
+        const dialog = await organize(page, `# ${title}`, 'Page', WS, 'Website');
         await expect(dialog.getByLabel('Title')).toHaveValue(title);
-        await dialog.getByRole('button', { name: 'Create doc' }).click();
+        await dialog.getByRole('button', { name: 'Create page' }).click();
         await dialog.getByRole('link', { name: 'Open page' }).click();
         await expect(page).toHaveURL(/\/pages\/[0-9a-f-]{36}$/);
         await expect(page.getByText(body)).toBeVisible();

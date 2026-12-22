@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { CAPTURE_TYPES, destinationOptions, type DestinationOption } from '@/lib/captures';
+import { LINE_FIELD } from '@/components/captures/QuickCaptureDialog';
 import type { Capture, CaptureConversionResult, CaptureDestinationWorkspace, CaptureType } from '@/types';
 
 type Fields = Record<string, string | null>;
@@ -21,6 +22,9 @@ interface Props {
     /** Called after a successful (or replayed) conversion, to refresh the list. */
     onConverted: (result: CaptureConversionResult) => void;
 }
+
+const LABEL = 'text-[13px] font-medium';
+const FOOTER = 'items-center gap-2 border-t border-border/70 bg-muted/30 px-6 py-3 sm:space-x-0';
 
 /** Field editors per destination type: [field key, label, multiline]. */
 const FIELD_LAYOUT: Record<CaptureType, [string, string, boolean][]> = {
@@ -132,28 +136,29 @@ export function ConvertCaptureDialog({ capture, open, onOpenChange, onConverted 
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-                <DialogHeader>
-                    <DialogTitle>Organize capture</DialogTitle>
-                    <DialogDescription>
+            {/* same look as Quick capture: padded sections, bottom-line fields, a footer bar */}
+            <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-xl">
+                <DialogHeader className="space-y-1 px-6 pb-1 pt-5 text-left">
+                    <DialogTitle className="text-base">Organize capture</DialogTitle>
+                    <DialogDescription className="text-[13px]">
                         Choose what it becomes and where. You need the usual rights there; your capture stays in the inbox until the
                         content is created.
                     </DialogDescription>
                 </DialogHeader>
 
                 {result ? (
-                    <div className="space-y-4" role="status">
-                        <div className="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-green-800 dark:border-green-900/60 dark:bg-green-950/30 dark:text-green-200">
+                    <div role="status">
+                        <div className="mx-6 mb-5 mt-3 flex items-start gap-3 rounded-md bg-green-500/10 p-4 text-green-800 dark:text-green-200">
                             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0" />
                             <div className="min-w-0">
                                 <p className="font-medium">{result.replayed ? 'Already organized' : 'Created'}: {result.location.title}</p>
                                 <p className="truncate text-sm opacity-80">{result.location.breadcrumb}</p>
                             </div>
                         </div>
-                        <DialogFooter className="gap-2 sm:gap-0">
-                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+                        <DialogFooter className={FOOTER}>
+                            <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => onOpenChange(false)}>Close</Button>
                             {result.location.url ? (
-                                <Button asChild>
+                                <Button asChild size="sm" className="h-8">
                                     <a href={result.location.url}>
                                         <ExternalLink className="h-4 w-4" />
                                         Open {result.location.type}
@@ -165,30 +170,34 @@ export function ConvertCaptureDialog({ capture, open, onOpenChange, onConverted 
                         </DialogFooter>
                     </div>
                 ) : (
-                    <form onSubmit={submit} className="space-y-4">
+                    <form onSubmit={submit}>
+                        <div className="space-y-4 px-6 pb-5 pt-3">
                         <div className="space-y-1.5">
-                            <Label id="convert-type-label">Turn into</Label>
-                            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="convert-type-label">
+                            <Label id="convert-type-label" className={LABEL}>Turn into</Label>
+                            {/* one segmented control: the chosen type is the raised segment */}
+                            <div className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-lg bg-muted p-0.5" role="group" aria-labelledby="convert-type-label">
                                 {CAPTURE_TYPES.map((t) => (
-                                    <Button
+                                    <button
                                         key={t.value}
                                         type="button"
-                                        size="sm"
-                                        variant={type === t.value ? 'default' : 'outline'}
                                         aria-pressed={type === t.value}
                                         onClick={() => chooseType(t.value)}
+                                        className={cn(
+                                            'h-7 rounded-md px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                            type === t.value ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                                        )}
                                     >
                                         {t.label}
-                                    </Button>
+                                    </button>
                                 ))}
                             </div>
                         </div>
 
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className={cn('space-y-1.5', type !== 'issue' && 'sm:col-span-2')}>
-                                <Label htmlFor="convert-destination">Destination</Label>
+                                <Label htmlFor="convert-destination" className={LABEL}>Destination</Label>
                                 <Select value={destinationId} onValueChange={(v) => { setDestinationId(v); setColumnId('default'); }} disabled={!workspaces}>
-                                    <SelectTrigger id="convert-destination" aria-label="Destination">
+                                    <SelectTrigger id="convert-destination" aria-label="Destination" className={LINE_FIELD}>
                                         <SelectValue placeholder={workspaces ? (options.length ? 'Choose…' : 'Nowhere you can add this') : 'Loading…'} />
                                     </SelectTrigger>
                                     <SelectContent>
@@ -206,9 +215,9 @@ export function ConvertCaptureDialog({ capture, open, onOpenChange, onConverted 
                             </div>
                             {type === 'issue' && (
                                 <div className="space-y-1.5">
-                                    <Label htmlFor="convert-column">Column</Label>
+                                    <Label htmlFor="convert-column" className={LABEL}>Column</Label>
                                     <Select value={columnId} onValueChange={setColumnId} disabled={!selected}>
-                                        <SelectTrigger id="convert-column" aria-label="Column">
+                                        <SelectTrigger id="convert-column" aria-label="Column" className={LINE_FIELD}>
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
@@ -223,8 +232,8 @@ export function ConvertCaptureDialog({ capture, open, onOpenChange, onConverted 
                             )}
                         </div>
 
-                        <div className="space-y-3 rounded-xl border bg-muted/30 p-3">
-                            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Preview — edit before creating</p>
+                        <div className="space-y-3 border-t border-border/70 pt-4">
+                            <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">Preview — edit before creating</p>
                             {!fields ? (
                                 <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
                                     <Loader2 className="h-4 w-4 animate-spin" /> Preparing…
@@ -232,18 +241,20 @@ export function ConvertCaptureDialog({ capture, open, onOpenChange, onConverted 
                             ) : (
                                 <>
                                     {type === 'bookmark' && (
-                                        <div className="flex gap-2" role="group" aria-label="Bookmark kind">
+                                        <div className="flex w-fit gap-0.5 rounded-lg bg-muted p-0.5" role="group" aria-label="Bookmark kind">
                                             {(['link', 'note'] as const).map((kind) => (
-                                                <Button
+                                                <button
                                                     key={kind}
                                                     type="button"
-                                                    size="sm"
-                                                    variant={fields.type === kind ? 'secondary' : 'ghost'}
                                                     aria-pressed={fields.type === kind}
                                                     onClick={() => setField('type', kind)}
+                                                    className={cn(
+                                                        'h-7 rounded-md px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                                        fields.type === kind ? 'bg-card text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                                                    )}
                                                 >
                                                     {kind === 'link' ? 'Link' : 'Note'}
-                                                </Button>
+                                                </button>
                                             ))}
                                         </div>
                                     )}
@@ -251,17 +262,17 @@ export function ConvertCaptureDialog({ capture, open, onOpenChange, onConverted 
                                         .filter(([key]) => !(type === 'bookmark' && key === 'url' && fields.type === 'note'))
                                         .map(([key, label, multiline]) => (
                                             <div key={key} className="space-y-1.5">
-                                                <Label htmlFor={`convert-field-${key}`}>{label}</Label>
+                                                <Label htmlFor={`convert-field-${key}`} className={LABEL}>{label}</Label>
                                                 {multiline ? (
                                                     <Textarea
                                                         id={`convert-field-${key}`}
                                                         rows={type === 'snippet' ? 8 : 5}
-                                                        className={cn(type === 'snippet' && 'font-mono text-xs')}
+                                                        className={cn(LINE_FIELD, 'px-3 py-2.5', type === 'snippet' && 'font-mono text-xs md:text-xs')}
                                                         value={fields[key] ?? ''}
                                                         onChange={(e) => setField(key, e.target.value)}
                                                     />
                                                 ) : (
-                                                    <Input id={`convert-field-${key}`} value={fields[key] ?? ''} onChange={(e) => setField(key, e.target.value)} />
+                                                    <Input id={`convert-field-${key}`} className={LINE_FIELD} value={fields[key] ?? ''} onChange={(e) => setField(key, e.target.value)} />
                                                 )}
                                                 {errors[key] && <p className="text-sm text-destructive">{errors[key]}</p>}
                                             </div>
@@ -271,10 +282,11 @@ export function ConvertCaptureDialog({ capture, open, onOpenChange, onConverted 
                         </div>
 
                         {message && <p role="alert" className="text-sm text-destructive">{message}</p>}
+                        </div>
 
-                        <DialogFooter className="gap-2 sm:gap-0">
-                            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-                            <Button type="submit" disabled={!fields || !selected || submitting}>
+                        <DialogFooter className={FOOTER}>
+                            <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => onOpenChange(false)}>Cancel</Button>
+                            <Button type="submit" size="sm" className="h-8" disabled={!fields || !selected || submitting}>
                                 {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
                                 Create {noun}
                             </Button>

@@ -43,6 +43,9 @@ import {
     AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { FLAT_CARDS } from '@/components/ui/flat-cards';
+import { cn } from '@/lib/utils';
+import { tint, tone } from '@/components/tone';
 import { ArrowLeft, Save, Plus, Pencil, Trash2, Tag, Users, ListTodo, Power, PowerOff, Settings, Shield, Plug, SlidersHorizontal, Workflow } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -294,9 +297,15 @@ function ItemTypeForm({
     );
 }
 
+/** A settings tab in the sidebar's row style; the open one is filled with the project's colour (`--tone`). */
+const SETTINGS_TAB =
+    'h-[30px] w-full shrink-0 justify-start gap-2 rounded px-2 text-sm font-[475] text-foreground/70 hover:bg-muted hover:text-foreground '
+    + 'data-[state=active]:bg-[color-mix(in_srgb,var(--tone)_14%,transparent)] data-[state=active]:text-foreground data-[state=active]:shadow-none';
+
 export default function ProjectsEdit({ auth, workspace, project, workspaceUsers, canManageMembers, projectItemTypes = [], moveTargets = [], github = null, itemFields = [], projectBoards = [], canSaveTemplate = false, workspaceTemplates = [], billingClients = null }: Props) {
     // Deep links like ?tab=integrations (from an issue's Development section).
     const initialTab = (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab')) || 'general';
+    const accent = project.color || '#0E83DC';
     const [createLabelOpen, setCreateLabelOpen] = useState(false);
     const [editingLabel, setEditingLabel] = useState<LabelType | null>(null);
     const [createItemTypeOpen, setCreateItemTypeOpen] = useState(false);
@@ -365,10 +374,14 @@ export default function ProjectsEdit({ auth, workspace, project, workspaceUsers,
         <AppLayout>
             <Head title={`Settings - ${project.name}`} />
 
-            <div className="min-h-full bg-background">
+            {/* A white page on a soft wash of the project's colour; the cards inside are flat (FLAT_CARDS) */}
+            <div
+                className="min-h-full bg-card"
+                style={{ ...tone(accent), backgroundImage: `linear-gradient(180deg, ${tint(accent, 11)}, ${tint(accent, 3)} 180px, transparent 320px)` }}
+            >
                 {/* Header */}
-                <div className="border-b bg-background/95 backdrop-blur sticky top-0 z-10">
-                    <div className="max-w-4xl mx-auto px-6 py-4">
+                <div className="sticky top-0 z-10 border-b border-border/70 bg-card/80 backdrop-blur">
+                    <div className="px-6 py-4 md:px-10 xl:px-14">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-4">
                                 <Link href={route('projects.show', [workspace.slug, project.slug])}>
@@ -377,7 +390,7 @@ export default function ProjectsEdit({ auth, workspace, project, workspaceUsers,
                                     </Button>
                                 </Link>
                                 <div>
-                                    <h1 className="text-xl font-semibold">Project Settings</h1>
+                                    <h1 className="text-xl font-semibold tracking-tight">Project Settings</h1>
                                     <p className="text-sm text-muted-foreground flex items-center gap-2">
                                         <ProjectIcon project={project} size="xs" />
                                         {project.name}
@@ -395,36 +408,36 @@ export default function ProjectsEdit({ auth, workspace, project, workspaceUsers,
                 </div>
 
                 {/* Content */}
-                <div className="max-w-4xl mx-auto px-6 py-8">
+                <div className="px-6 py-8 md:px-10 xl:px-14">
                     <Tabs defaultValue={initialTab} orientation="vertical" className="space-y-0">
-                        <div className="flex flex-col gap-8 lg:flex-row lg:items-start">
-                            <aside className="w-full lg:w-52 lg:shrink-0 lg:sticky lg:top-4">
-                                <div className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Settings</div>
-                                <TabsList className="flex h-auto w-full flex-row gap-1 overflow-x-auto bg-transparent p-0 lg:flex-col">
-                                    <TabsTrigger value="general" className="w-full justify-start gap-2 px-3 h-9 data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-none">
+                        <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-12">
+                            <aside className="w-full lg:w-56 lg:shrink-0 lg:sticky lg:top-24">
+                                <div className="mb-1.5 px-2 text-[13px] font-semibold tracking-[0.03em] text-foreground/70">Settings</div>
+                                <TabsList className="flex h-auto w-full flex-row gap-px overflow-x-auto bg-transparent p-0 lg:flex-col">
+                                    <TabsTrigger value="general" className={SETTINGS_TAB}>
                                         <Settings className="size-4" />General
                                     </TabsTrigger>
-                                    <TabsTrigger value="labels" className="w-full justify-start gap-2 px-3 h-9 data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-none">
+                                    <TabsTrigger value="labels" className={SETTINGS_TAB}>
                                         <Tag className="size-4" />Labels
                                     </TabsTrigger>
-                                    <TabsTrigger value="item-types" className="w-full justify-start gap-2 px-3 h-9 data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-none">
+                                    <TabsTrigger value="item-types" className={SETTINGS_TAB}>
                                         <ListTodo className="size-4" />Item types
                                     </TabsTrigger>
-                                    <TabsTrigger value="fields" className="w-full justify-start gap-2 px-3 h-9 data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-none">
+                                    <TabsTrigger value="fields" className={SETTINGS_TAB}>
                                         <SlidersHorizontal className="size-4" />Fields
                                     </TabsTrigger>
-                                    <TabsTrigger value="members" className="w-full justify-start gap-2 px-3 h-9 data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-none">
+                                    <TabsTrigger value="members" className={SETTINGS_TAB}>
                                         <Users className="size-4" />Members
                                     </TabsTrigger>
-                                    <TabsTrigger value="integrations" className="w-full justify-start gap-2 px-3 h-9 data-[state=active]:bg-secondary data-[state=active]:text-foreground data-[state=active]:shadow-none">
+                                    <TabsTrigger value="integrations" className={SETTINGS_TAB}>
                                         <Plug className="size-4" />Integrations
                                     </TabsTrigger>
-                                    <TabsTrigger value="danger" className="w-full justify-start gap-2 px-3 h-9 text-destructive data-[state=active]:bg-destructive/10 data-[state=active]:text-destructive data-[state=active]:shadow-none">
+                                    <TabsTrigger value="danger" className={cn(SETTINGS_TAB, 'text-destructive hover:text-destructive data-[state=active]:bg-destructive/10 data-[state=active]:text-destructive')}>
                                         <Shield className="size-4" />Danger zone
                                     </TabsTrigger>
                                 </TabsList>
                             </aside>
-                            <div className="min-w-0 flex-1 space-y-6">
+                            <div className={cn('min-w-0 max-w-5xl flex-1 space-y-6', FLAT_CARDS)}>
 
                         <TabsContent value="general" className="space-y-8">
                     {/* General Settings */}

@@ -47,11 +47,11 @@ export function BoardHeader({
 
     const tabClass = (active: boolean) => cn(
         'relative inline-flex items-center gap-1.5 pb-2 pt-1 text-[14px] font-medium border-b-2 transition-colors whitespace-nowrap',
-        active ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
+        active ? 'border-foreground text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',
     );
 
     return (
-        <div className="px-6 pt-4 shrink-0">
+        <div className="px-6 pt-5 shrink-0">
             <nav className="flex items-center gap-1.5 text-[13px] text-muted-foreground" aria-label="Breadcrumb">
                 <Link href={route('projects.show', [workspace.slug, project.slug])} className="hover:text-foreground hover:underline">Projects</Link>
                 <span aria-hidden>/</span>
@@ -63,7 +63,7 @@ export function BoardHeader({
                 </Link>
             </nav>
             <div className="flex items-center justify-between gap-4 mt-2">
-                <h1 className="m-0 min-w-0 text-2xl font-semibold tracking-[-0.01em] text-foreground truncate">
+                <h1 className="m-0 min-w-0 text-[26px] font-semibold leading-tight tracking-tight text-foreground truncate">
                     {activeTab === 'backlog' ? 'Backlog' : activeTab === 'reports' ? 'Reports' : board.name}
                 </h1>
                 <div className="flex shrink-0 items-center gap-2">
