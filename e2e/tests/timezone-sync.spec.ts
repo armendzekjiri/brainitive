@@ -4,6 +4,9 @@ import { expect, test } from '../fixtures';
    (Debian/Ubuntu) don't know them, so the server saves the current name ("Asia/Kolkata") — and
    the browser doesn't send its old name again on every page load (v1.54.0). */
 test.describe('time zone sync', () => {
+    // Firefox cannot be started with the old name at all ("Invalid timezone ID: Asia/Calcutta"),
+    // so the journey died before its first step in every nightly Firefox run
+    test.skip(({ browserName }) => browserName === 'firefox', 'Firefox refuses the legacy zone name this journey is about');
     test.use({ timezoneId: 'Asia/Calcutta' });
 
     test('an old zone name is saved under its current name, once', async ({ page }) => {

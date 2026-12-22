@@ -12,6 +12,8 @@
 
 | `fix/page-links-on-home` | The workspace home linked to pages by id (`/pages/80`): a 500 on PostgreSQL, already in v1.54.0. Links use the uuid now and a non-UUID page address is a 404. |
 
+| `fix/nightly-e2e` | The nightly Firefox / WebKit run was red every night since v1.54.0: focus mode now ends on a real pointer move (position, not `movementX/Y`, which WebKit reports as 0); the time zone journey is skipped in Firefox (it cannot start with `Asia/Calcutta`); the offline document journey waits longer for the editor after a reload. |
+
 All branches were merged locally with `--no-ff`; only this branch is pushed. The feature branch
 started from `main`, so the merge also brings `main`'s merge commits and the dependabot bump of
 `follow-redirects` (PR #139), which `pre-release` did not have yet.

@@ -872,9 +872,15 @@ export default function PageShow({ workspace, project, page, breadcrumbs, can, r
             if (!(e.target instanceof Element) || !e.target.closest('.lexical-doc')) return;
             setFocus(true);
         };
+        // The pointer really moved when its position changed. Browsers also fire mousemove while the
+        // text scrolls under a resting pointer (same position), and that must not end focus mode.
+        // Not movementX / movementY: WebKit reports 0 for them on some moves, so the header never
+        // came back there (the nightly WebKit run failed on it from v1.54.0 on).
+        let last: { x: number; y: number } | null = null;
         const onMouseMove = (e: MouseEvent) => {
-            // ignore the synthetic zero-distance moves some browsers fire while typing
-            if (e.movementX !== 0 || e.movementY !== 0) setFocus(false);
+            const moved = last !== null && (e.clientX !== last.x || e.clientY !== last.y);
+            last = { x: e.clientX, y: e.clientY };
+            if (moved) setFocus(false);
         };
         window.addEventListener('keydown', onKeyDown, true);
         window.addEventListener('mousemove', onMouseMove);

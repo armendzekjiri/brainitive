@@ -1759,6 +1759,13 @@ _(Add as discovered — e.g. flaky tests, N+1 hotspots, third-party quirks.)_
   `className="prose prose-sm"` on saved HTML leaves it unstyled (Tailwind's reset even removes list
   bullets and table lines). To show rich text without an editor use `COMMENT_BODY`
   (`components/item/ItemDetail.tsx`) or `rich-html`.
+- **Nightly e2e (Firefox / WebKit) — what broke it from v1.54.0 to v1.55.0.** New journeys only run
+  in Chromium before a merge, so a journey that cannot work in another engine turns the nightly red
+  for good. Two did: `timezone-sync.spec.ts` starts the browser with `Asia/Calcutta`, which Firefox
+  refuses ("Invalid timezone ID") — skipped there; and focus mode left on `mousemove` only when
+  `movementX / movementY` were non-zero, which WebKit reports as 0 — it compares pointer positions
+  now. When you add a journey that depends on browser behaviour, run it once with
+  `--project=firefox` and `--project=webkit` (`npx playwright install firefox webkit`).
 - **A redirect after PUT / DELETE keeps the method in the browser.** Our form endpoints answer
   `redirect()->back()` (302). Inertia turns that into a 303 for its own requests; a plain axios /
   fetch call follows the 302 with the *same* PUT or DELETE and lands on a 405 ("Could not rename…").
