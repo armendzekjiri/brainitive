@@ -66,6 +66,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 use Laravel\Passport\Passport;
 use Minishlink\WebPush\WebPush;
 use NotificationChannels\WebPush\ReportHandlerInterface;
@@ -198,6 +199,11 @@ class AppServiceProvider extends ServiceProvider
         Route::bind('page', function (string $value, $route) {
             $project = self::routeProject($route);
             if ($project === false) {
+                abort(404);
+            }
+            // anything that is not a UUID (an old /pages/80 link) is "not found", not a database error:
+            // PostgreSQL refuses to compare its uuid column with other text
+            if (! Str::isUuid($value)) {
                 abort(404);
             }
 

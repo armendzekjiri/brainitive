@@ -116,6 +116,7 @@ const CHANGELOG = [
             'Right-click a board, list, plan, helpdesk or lead form in the sidebar (or use its ⋯) to open it in a new tab, copy its link, rename it, or delete it.',
             'Pages are called “Pages” everywhere (some places said “Docs” or “Documents”).',
             'Quick capture and its dialogs are simpler, and a small “Star us on GitHub” card appears once after a week of use — close it and it is gone.',
+            'Fixed: opening a page from the workspace home showed an error page.',
         ],
     },
     {

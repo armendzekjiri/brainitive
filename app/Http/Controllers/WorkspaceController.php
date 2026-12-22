@@ -157,7 +157,8 @@ class WorkspaceController extends Controller
             ->with('project:id,slug,name,color')
             ->orderByDesc('updated_at')
             ->limit(6)
-            ->get(['id', 'name', 'slug', 'icon', 'project_id', 'updated_at']);
+            // uuid: pages are addressed by it (the home linked to /pages/{id}, which is a 500 on PostgreSQL)
+            ->get(['id', 'uuid', 'name', 'slug', 'icon', 'project_id', 'updated_at']);
 
         return Inertia::render('Workspaces/Show', [
             'workspace' => $workspace,
