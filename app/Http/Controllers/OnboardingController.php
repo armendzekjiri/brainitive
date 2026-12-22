@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\GithubStars;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,6 +19,14 @@ class OnboardingController extends Controller
         }
         $user->onboarding_state = $state;
         $user->save();
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** The "Star us on GitHub" card in the sidebar: closed, or its link followed. It does not come back. */
+    public function dismissStarPrompt(Request $request): JsonResponse
+    {
+        GithubStars::dismissPrompt($request->user());
 
         return response()->json(['ok' => true]);
     }

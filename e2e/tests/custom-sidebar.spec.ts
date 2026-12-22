@@ -290,7 +290,7 @@ test.describe('project page', () => {
 
         const main = page.getByRole('main');
         await expect(main.getByRole('heading', { level: 1, name: project.name })).toBeVisible();
-        await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Pinned', 'Recently updated', 'Work', 'Docs', 'Customer-facing', 'Tools']);
+        await expect(main.getByRole('heading', { level: 2 })).toHaveText(['Pinned', 'Recently updated', 'Work', 'Pages & whiteboards', 'Customer-facing', 'Tools']);
         await expect(main.getByRole('heading', { level: 3 })).toContainText(['Boards', 'Main Board', 'Lists', 'Plans', 'Pages', 'Whiteboards', 'Helpdesks', 'Lead forms']);
 
         // quick links in the header

@@ -301,6 +301,8 @@ class HandleInertiaRequests extends Middleware
             'activeTimer' => fn () => $user ? WorkTimer::where('user_id', $user->id)->first()?->payload($user) : null,
             // "Star on GitHub" buttons (homepage + account menu): repository link and cached star count
             'githubRepo' => fn () => GithubStars::shared(),
+            // the "Enjoying Brainitive? Star us" card in the sidebar: once, after a week, until closed
+            'starPrompt' => fn () => GithubStars::promptFor($user),
             // "New version available" strip (BRAI-433): instance admins of self-hosted installs only, null for everyone else
             'updateNotice' => fn () => UpdateCheck::enabled() && $instanceAdmin() ? UpdateCheck::noticeFor($user, true) : null,
             // Footer links to the legal pages (BRAI-156): imprint / DPA / sub-processors may be null (self-hosted)

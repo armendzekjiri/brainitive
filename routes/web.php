@@ -568,6 +568,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('plans/{plan:slug}/versions', [PlanController::class, 'versions'])->name('plans.versions.index');
             Route::get('plans/{plan:slug}/versions/{versionNumber}', [PlanController::class, 'version'])->whereNumber('versionNumber')->name('plans.versions.show');
             Route::post('plans/{plan:slug}/versions/{versionNumber}/restore', [PlanController::class, 'restore'])->whereNumber('versionNumber')->name('plans.versions.restore');
+            Route::get('task-lists', [TaskListController::class, 'index'])->name('task-lists.index');
             Route::post('task-lists', [TaskListController::class, 'store'])->name('task-lists.store');
             Route::get('task-lists/{taskList:slug}', [TaskListController::class, 'show'])->name('task-lists.show');
             Route::put('task-lists/{taskList:slug}', [TaskListController::class, 'update'])->name('task-lists.update');
@@ -690,6 +691,7 @@ Route::middleware('auth')->group(function () {
     // Onboarding state (welcome modal + setup checklist)
     Route::post('/api/onboarding/welcome-seen', [OnboardingController::class, 'markWelcomeSeen'])->name('onboarding.welcome-seen');
     Route::post('/api/onboarding/checklist-dismissed', [OnboardingController::class, 'dismissChecklist'])->name('onboarding.checklist-dismissed');
+    Route::post('/api/onboarding/star-prompt-dismissed', [OnboardingController::class, 'dismissStarPrompt'])->name('onboarding.star-prompt-dismissed');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

@@ -195,13 +195,14 @@ function TicketCard({
             onDragStart={(e) => onDragStart(e, ticket)}
             onDragEnd={onDragEnd}
             onClick={() => onEdit(ticket)}
-            className="cursor-pointer hover:shadow-md hover:border-primary/30 transition-all group bg-background border border-border/50"
+            // same card as on boards: a hairline that darkens on hover, no shadow jump
+            className="group cursor-pointer rounded-md border border-border bg-card shadow-[0_1px_0_rgba(15,23,42,0.04)] transition-colors hover:border-foreground/30"
         >
             <CardContent className="p-3">
                 {/* Ticket Key and Contact */}
                 <div className="flex items-center justify-between mb-2">
                     <div className="flex items-center gap-2">
-                        <span className="text-xs font-medium text-primary">{ticket.key}</span>
+                        <span className="text-xs font-medium text-muted-foreground">{ticket.key}</span>
                         {ticket.contact && (
                             <Badge variant="outline" className="text-[10px] px-1.5 py-0">
                                 <Mail className="size-3 mr-1" />
@@ -238,7 +239,7 @@ function TicketCard({
                 </div>
 
                 {/* Subject */}
-                <p className="text-sm font-medium mb-3 line-clamp-2 leading-snug">{ticket.subject}</p>
+                <p className="mb-3 line-clamp-2 text-[14px] leading-[1.42]">{ticket.subject}</p>
 
                 {/* Message/description preview (content from embed or modal) */}
                 {ticket.description && (
@@ -293,7 +294,7 @@ function TicketCard({
                         )}
                     </div>
                     {ticket.assignee ? (
-                        <Avatar className="size-6 ring-2 ring-background">
+                        <Avatar className="size-6 ring-2 ring-card">
                             {ticket.assignee.avatar_display && (
                                 <AvatarImage src={ticket.assignee.avatar_display} alt={ticket.assignee.name} />
                             )}
@@ -344,29 +345,26 @@ function HelpdeskColumnComponent({
 
     return (
         <div
-            className={`flex-shrink-0 w-[240px] sm:w-[280px] flex flex-col max-h-full rounded-xl transition-colors ${isDragOver ? 'ring-2 ring-primary/40' : ''
-                } bg-muted dark:bg-muted/60`}
+            // same lane as on boards: grey, rounded, the header written on it (no coloured band)
+            className={`flex-shrink-0 w-[240px] sm:w-[272px] flex flex-col max-h-full rounded-lg transition-colors ${isDragOver ? 'bg-primary/[0.07] ring-2 ring-primary/30' : 'bg-muted/70 dark:bg-secondary/30'}`}
             onDragOver={(e) => onDragOver(e, column)}
             onDrop={(e) => onDrop(e, column)}
         >
             {/* Column Header */}
-            <div className="px-3 py-3 flex items-center justify-between bg-secondary dark:bg-secondary/50 rounded-t-xl border-b border-border">
-                <div className="flex items-center gap-2">
-                    <div
-                        className="w-1 h-4 rounded-full"
-                        style={{ backgroundColor: columnColor }}
-                    />
-                    <h3 className="font-semibold text-sm uppercase tracking-wide text-foreground/80">
+            <div className="group/col flex shrink-0 items-center justify-between pl-3 pr-1.5 pt-2.5 pb-2">
+                <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: columnColor }} aria-hidden="true" />
+                    <h3 className="m-0 truncate text-[13px] font-semibold tracking-[0.03em] text-foreground/70" title={column.name}>
                         {column.name}
                     </h3>
-                    <Badge variant="secondary" className="text-xs font-medium px-1.5 py-0 h-5 min-w-[20px] flex items-center justify-center">
+                    <span className="shrink-0 text-[12px] font-medium tabular-nums text-muted-foreground">
                         {column.tickets?.length || 0}
-                    </Badge>
+                    </span>
                 </div>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="size-7">
-                            <MoreHorizontal className="size-4" />
+                        <Button variant="ghost" size="icon" className="size-6 rounded-[4px] text-muted-foreground opacity-60 transition-opacity hover:bg-secondary hover:text-foreground group-hover/col:opacity-100 data-[state=open]:opacity-100" aria-label={`${column.name} column menu`}>
+                            <MoreHorizontal className="size-[14px]" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
@@ -400,8 +398,8 @@ function HelpdeskColumnComponent({
             </div>
 
             {/* Tickets */}
-            <ScrollArea className="flex-1 px-2 pt-2">
-                <div className="space-y-2 pb-2 pr-1">
+            <ScrollArea className="flex-1 px-1.5">
+                <div className="space-y-1.5 pb-2 pr-1 pt-0.5">
                     {column.tickets?.map((ticket) => (
                         <TicketCard
                             key={ticket.id}
@@ -418,7 +416,7 @@ function HelpdeskColumnComponent({
             </ScrollArea>
 
             {/* Create Ticket */}
-            <div className="p-2 pt-0">
+            <div className="shrink-0 px-2 pb-3 pt-0">
                 <Button
                     variant="ghost"
                     size="sm"
@@ -621,7 +619,7 @@ function TicketEditModal({
                 <DialogTitle className="sr-only">Edit {ticket.key}: {ticket.subject}</DialogTitle>
 
                 {/* Header */}
-                <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b bg-background shrink-0">
+                <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b bg-card shrink-0">
                     <div className="flex items-center gap-3">
                         <span className="font-mono text-xs font-semibold text-primary tracking-wider">{ticket.key}</span>
                         {ticket.column && (
@@ -640,7 +638,7 @@ function TicketEditModal({
                             </SheetTrigger>
                             <SheetContent side="right" className="w-[300px] sm:w-[360px] p-0">
                                 <div className="px-5 py-5 h-full overflow-y-auto">
-                                    <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Details</h2>
+                                    <h2 className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70r mb-3">Details</h2>
                                     <div className="space-y-0 divide-y divide-border/50">
                                         {/* Status */}
                                         <div className="flex items-center min-h-[40px] py-1">
@@ -906,7 +904,7 @@ function TicketEditModal({
                                                             <img src={attachment.url} alt={attachment.original_filename} className="size-full object-cover" />
                                                         </div>
                                                     ) : (
-                                                        <div className="size-9 flex items-center justify-center rounded border bg-background shrink-0">
+                                                        <div className="size-9 flex items-center justify-center rounded border bg-card shrink-0">
                                                             <Icon className={`size-4 ${colorClass}`} />
                                                         </div>
                                                     )}
@@ -1040,9 +1038,9 @@ function TicketEditModal({
                     </div>
 
                     {/* Sidebar */}
-                    <div className="hidden lg:block w-[300px] shrink-0 overflow-y-auto border-l bg-background">
+                    <div className="hidden lg:block w-[300px] shrink-0 overflow-y-auto border-l bg-card">
                         <div className="px-5 py-5">
-                            <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Details</h2>
+                            <h2 className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70r mb-3">Details</h2>
 
                             <div className="space-y-0 divide-y divide-border/50">
                                 {/* Status */}
@@ -1342,14 +1340,15 @@ export default function HelpdesksShow({
         <AppLayout>
             <Head title={`${helpdesk.name} - ${project.name}`} />
 
-            <div className="flex flex-col h-full overflow-hidden">
+            {/* White page with the board's lanes and cards (see Pages/Boards/Show.tsx) */}
+            <div className="flex flex-col h-full overflow-hidden bg-card">
                 {/* Helpdesk Header */}
-                <div className="flex items-center justify-between px-6 py-3 border-b bg-background/95 backdrop-blur">
+                <div className="flex items-center justify-between px-6 py-3 border-b border-border/70 bg-card">
                     <div className="flex items-center gap-4">
                         <div className="flex items-center gap-3">
                             <ProjectIcon project={project} size="md" className="shadow-sm" />
                             <div>
-                                <h1 className="text-lg font-semibold tracking-tight">{helpdesk.name}</h1>
+                                <h1 className="text-xl font-semibold leading-tight tracking-tight">{helpdesk.name}</h1>
                                 <p className="text-xs text-muted-foreground">{project.name} • Helpdesk</p>
                             </div>
                         </div>
@@ -1359,7 +1358,7 @@ export default function HelpdesksShow({
                             <button
                                 onClick={() => setCurrentView('kanban')}
                                 className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${currentView === 'kanban'
-                                    ? 'bg-background text-foreground shadow-sm'
+                                    ? 'bg-card text-foreground shadow-sm'
                                     : 'text-muted-foreground hover:text-foreground'
                                     }`}
                             >
@@ -1369,7 +1368,7 @@ export default function HelpdesksShow({
                             <button
                                 onClick={() => setCurrentView('list')}
                                 className={`flex items-center gap-2 px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${currentView === 'list'
-                                    ? 'bg-background text-foreground shadow-sm'
+                                    ? 'bg-card text-foreground shadow-sm'
                                     : 'text-muted-foreground hover:text-foreground'
                                     }`}
                             >
@@ -1407,7 +1406,7 @@ export default function HelpdesksShow({
                             </PopoverTrigger>
                             <PopoverContent className="w-80 p-4 space-y-4" align="end">
                                 <div className="flex items-center justify-between">
-                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                         Filters
                                     </p>
                                     {activeFiltersCount > 0 && (
@@ -1427,7 +1426,7 @@ export default function HelpdesksShow({
 
                                 {/* Assignee */}
                                 <div className="space-y-2">
-                                    <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                                    <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                         Assignee
                                     </p>
                                     <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
@@ -1458,7 +1457,7 @@ export default function HelpdesksShow({
                                 {/* Status / Columns */}
                                 {helpdesk.columns.length > 0 && (
                                     <div className="space-y-2">
-                                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                                        <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                             Status
                                         </p>
                                         <div className="flex flex-wrap gap-1.5">
@@ -1497,7 +1496,7 @@ export default function HelpdesksShow({
                                 {/* SLA (BRAI-125) */}
                                 {hasSla && (
                                     <div className="space-y-2">
-                                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                                        <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                             SLA
                                         </p>
                                         <Select value={slaFilter} onValueChange={(v) => setSlaFilter(v as SlaFilter)}>
@@ -1514,7 +1513,7 @@ export default function HelpdesksShow({
                                 )}
 
                                 <div className="space-y-2">
-                                    <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                                    <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                         Sort
                                     </p>
                                     <Select value={sortBy} onValueChange={(v) => setSortBy(v as 'manual' | 'sla')}>
@@ -1541,8 +1540,8 @@ export default function HelpdesksShow({
 
                 {/* View Content */}
                 {currentView === 'kanban' && (
-                    <div className="flex-1 overflow-x-auto overflow-y-hidden bg-muted/50 dark:bg-muted/30">
-                        <div className="flex gap-4 p-6 h-full">
+                    <div className="flex-1 overflow-x-auto overflow-y-hidden bg-card">
+                        <div className="flex gap-3 px-6 pb-6 pt-4 h-full">
                             {filteredColumns.map((column) => (
                                 <HelpdeskColumnComponent
                                     key={column.id}
@@ -1562,11 +1561,11 @@ export default function HelpdesksShow({
                             ))}
 
                             {/* Add Column Button */}
-                            <div className="flex-shrink-0 w-[240px] sm:w-[280px]">
+                            <div className="flex-shrink-0 w-[240px] sm:w-[272px]">
                                 <Link href={route('helpdesks.edit', [workspace.slug, project.slug, helpdesk.slug])}>
                                     <Button
                                         variant="ghost"
-                                        className="w-full h-12 border-2 border-dashed border-muted-foreground/20 hover:border-muted-foreground/40 text-muted-foreground gap-2"
+                                        className="w-full h-11 rounded-lg border border-dashed border-border text-muted-foreground hover:bg-muted/60 hover:text-foreground gap-2"
                                     >
                                         <Plus className="size-4" />
                                         <span className="hidden sm:inline">Add Column</span>
@@ -1578,7 +1577,7 @@ export default function HelpdesksShow({
                 )}
 
                 {currentView === 'list' && (
-                    <div className="flex-1 overflow-auto bg-background">
+                    <div className="flex-1 overflow-auto bg-card">
                         <div className="p-6">
                             <table className="w-full">
                                 <thead>

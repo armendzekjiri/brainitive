@@ -1,6 +1,5 @@
 import { AssigneeAvatar } from '@/components/board/ItemPrimitives';
 import { Button } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
 import type { TaskListItem, User } from '@/types';
 import { router } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
@@ -40,9 +39,9 @@ export default function TaskComposer({ storeUrl, members }: { storeUrl: string; 
             <button
                 type="button"
                 onClick={() => setOpen(true)}
-                className="group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-primary"
+                className="group flex w-full items-center gap-2.5 py-2.5 text-sm text-muted-foreground transition-colors hover:text-primary"
             >
-                <span className="flex size-5 items-center justify-center rounded-full text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <span className="flex size-[18px] items-center justify-center rounded-full text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                     <Plus className="size-4" />
                 </span>
                 Add task
@@ -57,19 +56,22 @@ export default function TaskComposer({ storeUrl, members }: { storeUrl: string; 
         <form
             onSubmit={submit}
             onKeyDown={(e) => { if (e.key === 'Escape') { setOpen(false); setDraft(EMPTY); } }}
-            className="rounded-xl border bg-card p-2.5 shadow-sm focus-within:border-primary/40"
+            // Todoist-like composer: one box, the name written straight into it, a hairline above the buttons
+            className="mt-2 rounded-[10px] border border-border bg-card transition-colors focus-within:border-foreground/40"
         >
+            <div className="px-3 pb-2.5 pt-3">
             <input
                 ref={input}
                 autoFocus
                 value={draft.title}
                 onChange={(e) => set({ title: e.target.value })}
-                placeholder="Task name — press Enter to add"
+                placeholder="Task name"
                 aria-label="Task name"
                 maxLength={500}
-                className="w-full bg-transparent px-1 py-1 text-sm font-medium outline-none placeholder:font-normal placeholder:text-muted-foreground"
+                // a bare field: the box around the composer is the input's frame (no border, no focus ring of its own)
+                className="block w-full border-0 bg-transparent p-0 text-sm font-semibold leading-[21px] shadow-none outline-none ring-0 placeholder:text-muted-foreground/70 focus:border-0 focus:outline-none focus:ring-0"
             />
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                 <DuePicker date={draft.due_date} time={draft.due_time} onChange={(d, t) => set({ due_date: d, due_time: t, ...(d ? {} : { reminder_minutes: null, recurrence: null }) })}>
                     <PickerChip icon={<PickerIcons.due className="size-3.5" />} active={!!due} tone={due ? DUE_TONE_CLASSES[due.tone] : undefined}>
                         {due?.label ?? 'Date'}
@@ -90,14 +92,18 @@ export default function TaskComposer({ storeUrl, members }: { storeUrl: string; 
                         {reminderLabel(draft.reminder_minutes) ?? 'Reminder'}
                     </PickerChip>
                 </ReminderPicker>
-                <div className="ml-auto flex items-center gap-1.5">
-                    <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={() => { setOpen(false); setDraft(EMPTY); }}>
-                        Cancel
-                    </Button>
-                    <Button type="submit" size="sm" className={cn('h-7 text-xs')} disabled={!draft.title.trim() || saving}>
-                        Add task
-                    </Button>
-                </div>
+            </div>
+            </div>
+            <div className="flex items-center gap-2 border-t border-border/70 px-3 py-2">
+                <span className="mr-auto hidden text-xs text-muted-foreground sm:block">
+                    <kbd className="font-sans font-medium">Enter</kbd> adds the task · <kbd className="font-sans font-medium">Esc</kbd> closes
+                </span>
+                <Button type="button" size="sm" variant="secondary" className="ml-auto h-8 px-3 text-[13px] font-semibold sm:ml-0" onClick={() => { setOpen(false); setDraft(EMPTY); }}>
+                    Cancel
+                </Button>
+                <Button type="submit" size="sm" className="h-8 px-3 text-[13px] font-semibold" disabled={!draft.title.trim() || saving}>
+                    Add task
+                </Button>
             </div>
         </form>
     );

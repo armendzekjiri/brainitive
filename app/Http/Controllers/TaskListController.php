@@ -18,6 +18,27 @@ class TaskListController extends Controller
 {
     // ─── List CRUD ────────────────────────────────────────────────────────────
 
+    /** The project's lists with their progress (the address above a list used to be an error page). */
+    public function index(Request $request, Workspace $workspace, Project $project)
+    {
+        $this->authorize('view', $project);
+
+        $lists = $project->taskLists()
+            ->withCount([
+                'items',
+                'items as done_count' => fn ($q) => $q->where('status', 'done'),
+                'items as overdue_count' => fn ($q) => $q->where('status', '!=', 'done')->whereDate('due_date', '<', today()),
+            ])
+            ->get(['id', 'uuid', 'project_id', 'name', 'slug', 'description', 'position', 'updated_at']);
+
+        return Inertia::render('Lists/Index', [
+            'workspace' => $workspace,
+            'project' => $project,
+            'lists' => $lists,
+            'canCreate' => $request->user()->can('create', [TaskList::class, $project]),
+        ]);
+    }
+
     public function store(Request $request, Workspace $workspace, Project $project)
     {
         $this->authorize('create', [TaskList::class, $project]);
