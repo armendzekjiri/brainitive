@@ -1754,6 +1754,12 @@ _(Add as discovered — e.g. flaky tests, N+1 hotspots, third-party quirks.)_
   `className="prose prose-sm"` on saved HTML leaves it unstyled (Tailwind's reset even removes list
   bullets and table lines). To show rich text without an editor use `COMMENT_BODY`
   (`components/item/ItemDetail.tsx`) or `rich-html`.
+- **A redirect after PUT / DELETE keeps the method in the browser.** Our form endpoints answer
+  `redirect()->back()` (302). Inertia turns that into a 303 for its own requests; a plain axios /
+  fetch call follows the 302 with the *same* PUT or DELETE and lands on a 405 ("Could not rename…").
+  PHPUnit does not show this (it does not follow redirects). For a non-Inertia call to such an
+  endpoint use `fetch(url, { redirect: 'manual' })` and treat `response.type === 'opaqueredirect'`
+  as success (`components/sidebar/ContentItemMenu.tsx` `send()`), or give the endpoint a JSON answer.
 - **Sidebar: a bare `group-hover:` matches the whole sidebar.** shadcn's `Sidebar` root carries the
   unnamed `group` class, so `opacity-0 group-hover:opacity-100` on anything inside shows it as soon
   as the pointer is anywhere over the sidebar — every row's ⋯ / + at once. Rows use the named

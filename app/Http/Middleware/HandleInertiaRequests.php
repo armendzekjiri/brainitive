@@ -123,6 +123,11 @@ class HandleInertiaRequests extends Middleware
             $canEdit = $workspaceAdmin || isset($roles[$project->id]);
             $isAdmin = $workspaceAdmin || ($roles[$project->id] ?? null) === 'admin';
             $project->setAttribute('can_edit_pages', $canEdit);
+            // The sidebar row menu of boards, lists, plans, helpdesks and lead forms (GitHub #155): their
+            // policies share one rule each — `update` = may edit the project's content, `delete` = admin
+            // (SidebarContentMenuTest pins these two flags to the five policies).
+            $project->setAttribute('can_edit_content', $canEdit);
+            $project->setAttribute('can_delete_content', $isAdmin);
             if ($project->relationLoaded('pages')) {
                 $this->markDeletablePages($project->pages, $user, $canEdit, $isAdmin);
             }

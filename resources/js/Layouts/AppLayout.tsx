@@ -131,6 +131,7 @@ import { reorderPins } from '@/lib/sidebarPreferences';
 import { SIDEBAR_GROUPS, openCustomizeSidebar, projectPreferences, useSidebarPreferences } from '@/lib/sidebarPreferences';
 import { PageTreeRow, RootDropZone, usePageTreeDnd, usePageTreeDndState } from '@/components/sidebar/PageTreeDnd';
 import { PageRowContextMenu, PageRowMenu, usePageItemMenuState } from '@/components/sidebar/PageItemMenu';
+import { ContentRowContextMenu, ContentRowMenu, useContentItemMenuState, type ContentKind } from '@/components/sidebar/ContentItemMenu';
 import GitHubStarButton from '@/components/GitHubStarButton';
 import { StarPrompt } from '@/components/StarPrompt';
 import { LegalFooterLinks } from '@/components/legal/LegalFooterLinks';
@@ -459,12 +460,14 @@ function SidebarItemRow({
     hoverOnlyPin?: boolean;
 }) {
     const active = useIsCurrentPath(href);
-    return (
+    // boards, lists, plans, helpdesks and lead forms have a ⋯ / right-click menu (GitHub #155)
+    const menuItem = pin && pin.type !== 'page' ? { kind: pin.type as ContentKind, id: pin.id } : null;
+    const row = (
         <SidebarMenuItem className={cn(SIDEBAR_ROW, active && SIDEBAR_ROW_ACTIVE)}>
             <Link
                 href={href}
                 aria-current={active ? 'page' : undefined}
-                className={cn(SIDEBAR_ROW_LINK, pin && sidebarActionRoom(1))}
+                className={cn(SIDEBAR_ROW_LINK, pin && sidebarActionRoom(menuItem ? 2 : 1))}
             >
                 <span className={SIDEBAR_ICON_SLOT}>{icon}</span>
                 <span className="min-w-0 flex-1 truncate">{name}</span>
@@ -472,11 +475,13 @@ function SidebarItemRow({
             </Link>
             {pin && (
                 <SidebarRowActions>
+                    {menuItem && <ContentRowMenu item={menuItem} />}
                     <PinButton projectId={projectId} type={pin.type} id={pin.id} name={name} hoverOnly={hoverOnlyPin} className={SIDEBAR_ROW_BUTTON} />
                 </SidebarRowActions>
             )}
         </SidebarMenuItem>
     );
+    return menuItem ? <ContentRowContextMenu item={menuItem}>{row}</ContentRowContextMenu> : row;
 }
 
 // Rows of the Pinned group (BRAI-284): drag a row by its grip to reorder, saved once on drop.
@@ -549,6 +554,8 @@ function ProjectContent({
     const pageDnd = usePageTreeDndState(workspace, project);
     // The rows' ⋯ / right-click menu (GitHub #155): rename, duplicate and delete dialogs, mounted once
     const pageMenu = usePageItemMenuState(workspace, project, currentPageUuid);
+    // …and of the boards, lists, plans, helpdesks and lead forms (rename and delete dialogs, mounted once)
+    const contentMenu = useContentItemMenuState(workspace, project);
     const pageTree = pageDnd.tree;
     const hasContent = (project.boards && project.boards.length > 0) || (project.task_lists && project.task_lists.length > 0) || (project.plans && project.plans.length > 0) || pageTree.length > 0 || (project.helpdesks && project.helpdesks.length > 0) || (project.lead_forms?.length ?? 0) > 0;
     const [pinnedOpen, setPinnedOpen] = useExpandedState(`project-${project.id}-pinned`, true);
@@ -726,6 +733,7 @@ function ProjectContent({
     return (
         <pageDnd.Provider value={pageDnd.value}>
         <pageMenu.Provider value={pageMenu.value}>
+        <contentMenu.Provider value={contentMenu.value}>
         <SidebarMenu className="gap-px">
             {/* Pinned (BRAI-106) */}
             {showPinned && (
@@ -769,6 +777,8 @@ function ProjectContent({
         </SidebarMenu>
         {pageDnd.dialogs}
         {pageMenu.dialogs}
+        {contentMenu.dialogs}
+        </contentMenu.Provider>
         </pageMenu.Provider>
         </pageDnd.Provider>
     );
