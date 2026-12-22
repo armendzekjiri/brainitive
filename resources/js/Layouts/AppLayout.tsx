@@ -22,6 +22,10 @@ import { NotificationsDropdown } from '@/components/NotificationsDropdown';
 import { ProjectIcon } from '@/components/ProjectIcon';
 import ApplicationLogo from '@/components/ApplicationLogo';
 import {
+    SIDEBAR_ICON_SLOT, SIDEBAR_ROW, SIDEBAR_ROW_ACTIVE, SIDEBAR_ROW_BUTTON, SIDEBAR_ROW_LINK, SIDEBAR_ROW_SIMPLE,
+    SidebarDisclosureIcon, SidebarGroupToggle, SidebarRowActions, sidebarActionRoom, useIsCurrentPath,
+} from '@/components/sidebar/rows';
+import {
     Sidebar,
     SidebarContent,
     SidebarFooter,
@@ -63,7 +67,6 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Separator } from '@/components/ui/separator';
 import {
-    ChevronRight,
     ChevronsUpDown,
     LayoutGrid,
     LogOut,
@@ -129,6 +132,7 @@ import { SIDEBAR_GROUPS, openCustomizeSidebar, projectPreferences, useSidebarPre
 import { PageTreeRow, RootDropZone, usePageTreeDnd, usePageTreeDndState } from '@/components/sidebar/PageTreeDnd';
 import { PageRowContextMenu, PageRowMenu, usePageItemMenuState } from '@/components/sidebar/PageItemMenu';
 import GitHubStarButton from '@/components/GitHubStarButton';
+import { StarPrompt } from '@/components/StarPrompt';
 import { LegalFooterLinks } from '@/components/legal/LegalFooterLinks';
 
 interface Props extends PropsWithChildren {
@@ -226,7 +230,7 @@ function WorkspaceSwitcher({ workspaces, currentWorkspace }: { workspaces: Works
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-3 w-full px-3 py-2.5 hover:bg-accent rounded-lg transition-colors text-left">
+                <button className="flex items-center gap-3 w-full px-2 py-2 hover:bg-sidebar-accent rounded-md transition-colors text-left">
                     {currentWorkspace ? (
                         <WorkspaceIcon name={currentWorkspace.name} logoUrl={currentWorkspace.logo_display} size="md" />
                     ) : (
@@ -242,7 +246,7 @@ function WorkspaceSwitcher({ workspaces, currentWorkspace }: { workspaces: Works
                             {currentWorkspace ? 'Free plan' : 'No workspace'}
                         </p>
                     </div>
-                    <ChevronsUpDown className="size-4 text-muted-foreground shrink-0" />
+                    <ChevronsUpDown className="size-4 text-sidebar-muted shrink-0" />
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -306,7 +310,7 @@ function ProjectSwitcher({
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-3 w-full px-3 py-2.5 hover:bg-accent rounded-lg transition-colors text-left">
+                <button className="flex items-center gap-3 w-full px-2 py-2 hover:bg-sidebar-accent rounded-md transition-colors text-left">
                     {currentProject ? (
                         <ProjectIcon project={currentProject} size="md" />
                     ) : (
@@ -315,12 +319,12 @@ function ProjectSwitcher({
                         </div>
                     )}
                     <div className="flex-1 min-w-0">
-                        <p className="text-xs text-muted-foreground uppercase tracking-wider font-semibold">Project</p>
-                        <p className="text-sm font-semibold truncate">
+                        <p className="text-xs font-medium text-sidebar-muted">Project</p>
+                        <p className="text-sm font-semibold truncate text-sidebar-accent-foreground">
                             {currentProject?.name || 'Select Project'}
                         </p>
                     </div>
-                    <ChevronsUpDown className="size-4 text-muted-foreground shrink-0" />
+                    <ChevronsUpDown className="size-4 text-sidebar-muted shrink-0" />
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent
@@ -391,12 +395,12 @@ function DraggableItem({
         >
             {/* Grip handle - mousedown enables drag on this item only */}
             <div
-                className="absolute left-0.5 top-1/2 -translate-y-1/2 opacity-0 group-hover/drag:opacity-100 cursor-grab z-10 select-none"
+                className="absolute -left-3 top-1/2 -translate-y-1/2 opacity-0 group-hover/drag:opacity-100 cursor-grab z-10 select-none"
                 title={handleTitle}
                 onMouseDown={enableDrag}
                 onMouseUp={disableDrag}
             >
-                <GripVertical className="size-3 text-muted-foreground/40" />
+                <GripVertical className="size-3 text-sidebar-muted/60" />
             </div>
             {children}
         </div>
@@ -436,21 +440,6 @@ function PageTreeList({
     );
 }
 
-// Collapsible group header of the project sidebar (Boards, Lists, Pinned, …)
-function SidebarGroupToggle({ label, open, onToggle }: { label: string; open: boolean; onToggle: (open: boolean) => void }) {
-    return (
-        <button
-            type="button"
-            onClick={() => onToggle(!open)}
-            aria-expanded={open}
-            className="flex items-center gap-1.5 px-2 py-1 w-full hover:bg-accent/50 rounded-md transition-colors"
-        >
-            <ChevronRight className={`size-3 shrink-0 text-muted-foreground/60 transition-transform ${open ? 'rotate-90' : ''}`} />
-            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider flex-1 text-left">{label}</span>
-        </button>
-    );
-}
-
 // One project sidebar row (board, list, plan, …) with a pin button on hover (BRAI-106)
 function SidebarItemRow({
     href,
@@ -469,17 +458,23 @@ function SidebarItemRow({
     trailing?: React.ReactNode;
     hoverOnlyPin?: boolean;
 }) {
+    const active = useIsCurrentPath(href);
     return (
-        <SidebarMenuItem className="group/pin flex min-w-0 items-center pl-5">
+        <SidebarMenuItem className={cn(SIDEBAR_ROW, active && SIDEBAR_ROW_ACTIVE)}>
             <Link
                 href={href}
-                className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-1.5 hover:bg-accent rounded-md transition-colors text-sm text-muted-foreground hover:text-foreground"
+                aria-current={active ? 'page' : undefined}
+                className={cn(SIDEBAR_ROW_LINK, pin && sidebarActionRoom(1))}
             >
-                {icon}
+                <span className={SIDEBAR_ICON_SLOT}>{icon}</span>
                 <span className="min-w-0 flex-1 truncate">{name}</span>
                 {trailing}
             </Link>
-            {pin && <PinButton projectId={projectId} type={pin.type} id={pin.id} name={name} hoverOnly={hoverOnlyPin} className="ml-0.5" />}
+            {pin && (
+                <SidebarRowActions>
+                    <PinButton projectId={projectId} type={pin.type} id={pin.id} name={name} hoverOnly={hoverOnlyPin} className={SIDEBAR_ROW_BUTTON} />
+                </SidebarRowActions>
+            )}
         </SidebarMenuItem>
     );
 }
@@ -526,6 +521,19 @@ function PinnedSidebarRows({ projectId, pinned }: { projectId: number; pinned: R
     );
 }
 
+// A project view row without a pin (Health, Workload, Releases)
+function SidebarToolRow({ href, name, icon }: { href: string; name: string; icon: React.ReactNode }) {
+    const active = useIsCurrentPath(href);
+    return (
+        <SidebarMenuItem>
+            <Link href={href} aria-current={active ? 'page' : undefined} className={cn(SIDEBAR_ROW_SIMPLE, active && SIDEBAR_ROW_ACTIVE)}>
+                <span className={SIDEBAR_ICON_SLOT}>{icon}</span>
+                <span className="min-w-0 flex-1 truncate">{name}</span>
+            </Link>
+        </SidebarMenuItem>
+    );
+}
+
 function ProjectContent({
     project,
     workspace,
@@ -564,7 +572,7 @@ function ProjectContent({
     if (!hasContent) {
         return (
             <div className="px-2 py-6 text-center">
-                <p className="text-xs text-muted-foreground mb-3">No boards or pages yet</p>
+                <p className="text-xs text-sidebar-muted mb-3">No boards or pages yet</p>
                 <Button
                     size="sm"
                     variant="outline"
@@ -583,7 +591,8 @@ function ProjectContent({
     const rootFolders = pageTree.filter((p) => p.type === 'folder');
     const params = [workspace.slug, project.slug];
 
-    const groups: { key: string; node: React.ReactNode }[] = [];
+    // `open`: the group shows rows under its header (decides the space before the next group)
+    const groups: { key: string; open: boolean; node: React.ReactNode }[] = [];
     // Project views (BRAI-286): one top-level row each, hideable one by one. They work on the
     // project's issues, so (as before) they only show once the project has a board.
     const tools = project.boards?.length > 0
@@ -596,18 +605,11 @@ function ProjectContent({
     if (tools.length > 0) {
         groups.push({
             key: 'tools',
+            open: true,
             node: (
-                <div role="group" aria-label="Project tools" className="space-y-0.5">
+                <div role="group" aria-label="Project tools" className="space-y-px">
                     {tools.map(([key, name, href, Icon]) => (
-                        <SidebarMenuItem key={key}>
-                            <Link
-                                href={href}
-                                className="flex min-w-0 items-center gap-2.5 px-2 py-1.5 hover:bg-accent rounded-md transition-colors text-sm text-muted-foreground hover:text-foreground"
-                            >
-                                <Icon className="size-4 shrink-0" />
-                                <span className="min-w-0 flex-1 truncate">{name}</span>
-                            </Link>
-                        </SidebarMenuItem>
+                        <SidebarToolRow key={key} href={href} name={name} icon={<Icon />} />
                     ))}
                 </div>
             ),
@@ -616,11 +618,12 @@ function ProjectContent({
     if (shows('boards') && project.boards?.length > 0) {
         groups.push({
             key: 'boards',
+            open: boardsOpen,
             node: (
                 <>
                     <SidebarGroupToggle label="Boards" open={boardsOpen} onToggle={setBoardsOpen} />
                     {boardsOpen && project.boards.map((board) => (
-                        <SidebarItemRow key={board.id} href={route('boards.show', [...params, board.slug])} icon={<LayoutGrid className="size-4 shrink-0" />} name={board.name} projectId={project.id} pin={{ type: 'board', id: board.id }} />
+                        <SidebarItemRow key={board.id} href={route('boards.show', [...params, board.slug])} icon={<LayoutGrid />} name={board.name} projectId={project.id} pin={{ type: 'board', id: board.id }} />
                     ))}
                 </>
             ),
@@ -629,11 +632,12 @@ function ProjectContent({
     if (shows('lists') && (project.task_lists?.length ?? 0) > 0) {
         groups.push({
             key: 'lists',
+            open: listsOpen,
             node: (
                 <>
                     <SidebarGroupToggle label="Lists" open={listsOpen} onToggle={setListsOpen} />
                     {listsOpen && project.task_lists!.map((tl) => (
-                        <SidebarItemRow key={tl.id} href={route('task-lists.show', [...params, tl.slug])} icon={<List className="size-4 shrink-0" />} name={tl.name} projectId={project.id} pin={{ type: 'list', id: tl.id }} />
+                        <SidebarItemRow key={tl.id} href={route('task-lists.show', [...params, tl.slug])} icon={<List />} name={tl.name} projectId={project.id} pin={{ type: 'list', id: tl.id }} />
                     ))}
                 </>
             ),
@@ -642,11 +646,12 @@ function ProjectContent({
     if (shows('plans') && (project.plans?.length ?? 0) > 0) {
         groups.push({
             key: 'plans',
+            open: plansOpen,
             node: (
                 <>
                     <SidebarGroupToggle label="Plans" open={plansOpen} onToggle={setPlansOpen} />
                     {plansOpen && project.plans!.map((plan) => (
-                        <SidebarItemRow key={plan.id} href={route('plans.show', [...params, plan.slug])} icon={<GanttChart className="size-4 shrink-0" />} name={plan.name} projectId={project.id} pin={{ type: 'plan', id: plan.id }} />
+                        <SidebarItemRow key={plan.id} href={route('plans.show', [...params, plan.slug])} icon={<GanttChart />} name={plan.name} projectId={project.id} pin={{ type: 'plan', id: plan.id }} />
                     ))}
                 </>
             ),
@@ -655,11 +660,12 @@ function ProjectContent({
     if (shows('helpdesks') && (project.helpdesks?.length ?? 0) > 0) {
         groups.push({
             key: 'helpdesks',
+            open: helpdesksOpen,
             node: (
                 <>
                     <SidebarGroupToggle label="Helpdesk" open={helpdesksOpen} onToggle={setHelpdesksOpen} />
                     {helpdesksOpen && project.helpdesks!.map((helpdesk) => (
-                        <SidebarItemRow key={helpdesk.id} href={route('helpdesks.show', [...params, helpdesk.slug])} icon={<LifeBuoy className="size-4 shrink-0" />} name={helpdesk.name} projectId={project.id} pin={{ type: 'helpdesk', id: helpdesk.id }} />
+                        <SidebarItemRow key={helpdesk.id} href={route('helpdesks.show', [...params, helpdesk.slug])} icon={<LifeBuoy />} name={helpdesk.name} projectId={project.id} pin={{ type: 'helpdesk', id: helpdesk.id }} />
                     ))}
                 </>
             ),
@@ -669,6 +675,7 @@ function ProjectContent({
     if (shows('lead_forms') && (project.lead_forms?.length ?? 0) > 0) {
         groups.push({
             key: 'lead_forms',
+            open: leadFormsOpen,
             node: (
                 <>
                     <SidebarGroupToggle label="Lead forms" open={leadFormsOpen} onToggle={setLeadFormsOpen} />
@@ -676,7 +683,7 @@ function ProjectContent({
                         <SidebarItemRow
                             key={leadForm.id}
                             href={route('lead-forms.show', [...params, leadForm.slug])}
-                            icon={<Magnet className="size-4 shrink-0" />}
+                            icon={<Magnet />}
                             name={leadForm.name}
                             projectId={project.id}
                             pin={{ type: 'lead_form', id: leadForm.id }}
@@ -696,6 +703,7 @@ function ProjectContent({
         if (!shows(key) || items.length === 0) continue;
         groups.push({
             key,
+            open,
             node: (
                 <>
                     <RootDropZone>
@@ -718,32 +726,30 @@ function ProjectContent({
     return (
         <pageDnd.Provider value={pageDnd.value}>
         <pageMenu.Provider value={pageMenu.value}>
-        <SidebarMenu className="space-y-0.5">
+        <SidebarMenu className="gap-px">
             {/* Pinned (BRAI-106) */}
             {showPinned && (
                 <div role="group" aria-label="Pinned">
                     <SidebarGroupToggle label="Pinned" open={pinnedOpen} onToggle={setPinnedOpen} />
                     {pinnedOpen && <PinnedSidebarRows projectId={project.id} pinned={pinned} />}
                     {pinnedOpen && pinned.length === 0 && (
-                        <p className="pl-7 pr-2 py-1.5 text-xs text-muted-foreground">Nothing pinned yet</p>
+                        <p className="px-2 py-1.5 text-xs text-sidebar-muted">Nothing pinned yet</p>
                     )}
                 </div>
             )}
 
             {groups.map((group, index) => (
                 <React.Fragment key={group.key}>
-                    {(index > 0 || showPinned) && <div className="border-t border-border/50 my-1.5" />}
+                    {/* room after a group's rows; collapsed headers stack tightly */}
+                    {(index > 0 ? groups[index - 1].open : showPinned && pinnedOpen) && <div className="h-2 shrink-0" aria-hidden="true" />}
                     {group.node}
                 </React.Fragment>
             ))}
 
             {somethingHidden && (
                 <SidebarMenuItem>
-                    <Link
-                        href={route('projects.show', params)}
-                        className="flex min-w-0 items-center gap-2.5 px-2 py-1.5 mt-1 hover:bg-accent rounded-md transition-colors text-sm text-muted-foreground hover:text-foreground"
-                    >
-                        <LayoutGrid className="size-4 shrink-0" />
+                    <Link href={route('projects.show', params)} className={cn(SIDEBAR_ROW_SIMPLE, 'mt-2')}>
+                        <span className={SIDEBAR_ICON_SLOT}><LayoutGrid /></span>
                         <span className="min-w-0 flex-1 truncate">Show all in project</span>
                         <ArrowRight className="size-3.5 shrink-0" />
                     </Link>
@@ -754,9 +760,9 @@ function ProjectContent({
             <SidebarMenuItem>
                 <button
                     onClick={() => onAddItem(project.id)}
-                    className="flex min-w-0 items-center gap-2.5 px-2 py-1.5 hover:bg-accent rounded-md transition-colors text-sm text-muted-foreground hover:text-foreground w-full text-left mt-1"
+                    className={cn(SIDEBAR_ROW_SIMPLE, !somethingHidden && 'mt-2')}
                 >
-                    <Plus className="size-4 shrink-0" />
+                    <span className={SIDEBAR_ICON_SLOT}><Plus /></span>
                     <span className="min-w-0 truncate">Add content</span>
                 </button>
             </SidebarMenuItem>
@@ -1227,7 +1233,8 @@ function CreateItemModal({ open, onClose, workspace, project, parentId, parentTy
 }
 
 // Page/Folder Tree Item. The row's ⋯ and right-click menu live in components/sidebar/PageItemMenu (GitHub #155).
-const PAGE_ROW_CLASS = 'group/pin flex min-w-0 items-center group rounded-md data-[state=open]:bg-accent/60';
+// Each level of the tree moves the row's content 16px in.
+const pageRowIndent = (level: number) => ({ paddingLeft: `${level * 16}px` });
 
 function PageTreeItem({
     page,
@@ -1266,13 +1273,16 @@ function PageTreeItem({
         <PencilRuler className="size-4 shrink-0 text-brand-slate" />
     ) : (page.icon?.startsWith('data:') || page.icon?.startsWith('http') || page.icon?.startsWith('/'))
         ? <img src={page.icon} className="size-4 rounded object-cover shrink-0" alt="" />
-        : <span className="shrink-0 text-base">{page.icon || (page.type === 'folder' ? '📁' : '📄')}</span>;
+        : <span className="shrink-0 text-[15px] leading-none">{page.icon || (page.type === 'folder' ? '📁' : '📄')}</span>;
+    const isCurrent = page.type === 'page' && !!currentPageUuid && page.uuid === currentPageUuid;
+    const rowClass = cn(SIDEBAR_ROW, isCurrent && SIDEBAR_ROW_ACTIVE);
+    const rowButton = cn('size-6 shrink-0 opacity-0 group-hover/row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-60', SIDEBAR_ROW_BUTTON);
 
     const addButton = (
         <Button
             variant="ghost"
             size="icon"
-            className="size-6 shrink-0 opacity-0 group-hover:opacity-100 mr-1"
+            className={rowButton}
             aria-label={`Add to ${page.name}`}
             onClick={(e) => {
                 e.stopPropagation();
@@ -1308,20 +1318,18 @@ function PageTreeItem({
             <Collapsible open={isOpen} onOpenChange={setIsOpen}>
                 <PageTreeRow page={page} level={level}>
                     <PageRowContextMenu page={page}>
-                    <div className={PAGE_ROW_CLASS}>
+                    <div className={rowClass} style={pageRowIndent(level)}>
                         <CollapsibleTrigger asChild>
-                            <button
-                                className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 hover:bg-accent rounded-md transition-colors text-left text-sm"
-                                style={{ paddingLeft: `${level * 12 + 8}px` }}
-                            >
-                                <ChevronRight className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${isOpen ? 'rotate-90' : ''}`} />
-                                {icon}
-                                <span className="min-w-0 truncate text-muted-foreground group-hover:text-foreground">{page.name}</span>
+                            <button className={cn(SIDEBAR_ROW_LINK, 'group/toggle', sidebarActionRoom(3))}>
+                                <SidebarDisclosureIcon open={isOpen}>{icon}</SidebarDisclosureIcon>
+                                <span className="min-w-0 truncate">{page.name}</span>
                             </button>
                         </CollapsibleTrigger>
-                        <PinButton projectId={project.id} type="page" id={page.id} name={page.name} />
-                        <PageRowMenu page={page} />
-                        {addButton}
+                        <SidebarRowActions>
+                            <PageRowMenu page={page} />
+                            {addButton}
+                            <PinButton projectId={project.id} type="page" id={page.id} name={page.name} className={SIDEBAR_ROW_BUTTON} />
+                        </SidebarRowActions>
                     </div>
                     </PageRowContextMenu>
                 </PageTreeRow>
@@ -1336,25 +1344,28 @@ function PageTreeItem({
             <Collapsible open={isOpen} onOpenChange={setIsOpen}>
                 <PageTreeRow page={page} level={level}>
                     <PageRowContextMenu page={page}>
-                    <div className={PAGE_ROW_CLASS}>
+                    <div className={rowClass} style={pageRowIndent(level)}>
+                        {/* the icon is the toggle (it shows the chevron on hover); the name opens the page */}
                         <CollapsibleTrigger asChild>
                             <button
-                                className="shrink-0 p-1 hover:bg-accent rounded transition-colors text-muted-foreground"
-                                style={{ marginLeft: `${level * 12 + 4}px` }}
+                                aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${page.name}`}
+                                className={cn('group/toggle ml-2 shrink-0 rounded outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring', SIDEBAR_ROW_BUTTON)}
                             >
-                                <ChevronRight className={`size-3.5 transition-transform ${isOpen ? 'rotate-90' : ''}`} />
+                                <SidebarDisclosureIcon open={isOpen}>{icon}</SidebarDisclosureIcon>
                             </button>
                         </CollapsibleTrigger>
                         <Link
                             href={route('pages.show', [workspace.slug, project.slug, page.uuid])}
-                            className="flex min-w-0 flex-1 items-center gap-2 px-1 py-1.5 hover:bg-accent rounded-md transition-colors text-left text-sm text-muted-foreground hover:text-foreground"
+                            aria-current={isCurrent ? 'page' : undefined}
+                            className={cn(SIDEBAR_ROW_LINK, sidebarActionRoom(3))}
                         >
-                            {icon}
                             <span className="min-w-0 truncate">{page.name}</span>
                         </Link>
-                        <PinButton projectId={project.id} type="page" id={page.id} name={page.name} />
-                        <PageRowMenu page={page} />
-                        {addButton}
+                        <SidebarRowActions>
+                            <PageRowMenu page={page} />
+                            {addButton}
+                            <PinButton projectId={project.id} type="page" id={page.id} name={page.name} className={SIDEBAR_ROW_BUTTON} />
+                        </SidebarRowActions>
                     </div>
                     </PageRowContextMenu>
                 </PageTreeRow>
@@ -1366,18 +1377,19 @@ function PageTreeItem({
     return (
         <PageTreeRow page={page} level={level}>
             <PageRowContextMenu page={page}>
-            <div className={PAGE_ROW_CLASS}>
+            <div className={rowClass} style={pageRowIndent(level)}>
                 <Link
                     href={route('pages.show', [workspace.slug, project.slug, page.uuid])}
-                    className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 hover:bg-accent rounded-md transition-colors text-sm text-muted-foreground hover:text-foreground"
-                    style={{ paddingLeft: `${level * 12 + 24}px` }}
+                    aria-current={isCurrent ? 'page' : undefined}
+                    className={cn(SIDEBAR_ROW_LINK, sidebarActionRoom(2))}
                 >
-                    {icon}
+                    <span className={SIDEBAR_ICON_SLOT}>{icon}</span>
                     <span className="min-w-0 truncate">{page.name}</span>
                 </Link>
-                <PinButton projectId={project.id} type="page" id={page.id} name={page.name} />
-                <PageRowMenu page={page} />
-                <span className="w-1 shrink-0" />
+                <SidebarRowActions>
+                    <PageRowMenu page={page} />
+                    <PinButton projectId={project.id} type="page" id={page.id} name={page.name} className={SIDEBAR_ROW_BUTTON} />
+                </SidebarRowActions>
             </div>
             </PageRowContextMenu>
         </PageTreeRow>
@@ -1485,29 +1497,27 @@ function AppSidebar({
 
     return (
         <>
-            <Sidebar className="border-r border-border/50 overflow-hidden min-w-0 flex flex-col">
+            <Sidebar className="border-r border-sidebar-border overflow-hidden min-w-0 flex flex-col">
                 <SidebarHeader className="p-3 pb-2">
-                    <Link href={route('workspaces.index')} className="flex items-center gap-2.5 px-1 py-1 rounded-lg hover:bg-accent/50 transition-colors">
+                    <Link href={route('workspaces.index')} className="flex items-center gap-2.5 px-1 py-1 rounded-md hover:bg-sidebar-accent transition-colors">
                         <ApplicationLogo className="h-8 w-auto object-contain shrink-0" alt="Brainitive" />
                     </Link>
                 </SidebarHeader>
 
                 {/* Main Navigation: entries come from useSidebarNavItems (BRAI-106); hidden ones stay in ⌘K */}
                 <nav aria-label="Main" className="px-3 pb-2 flex-shrink-0">
-                    <SidebarMenu className="space-y-0.5">
+                    <SidebarMenu className="gap-px">
                         {navItems.filter((item) => !item.hideable || !hiddenNav.includes(item.key as SidebarNavKey)).map((item) => (
                             <SidebarMenuItem key={item.key}>
                                 <Link
                                     href={item.href}
-                                    className={cn(
-                                        'flex items-center gap-2.5 px-2 py-1.5 rounded-md text-[13px] font-medium transition-colors',
-                                        item.active ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                                    )}
+                                    aria-current={item.active ? 'page' : undefined}
+                                    className={cn(SIDEBAR_ROW_SIMPLE, item.active && SIDEBAR_ROW_ACTIVE)}
                                 >
-                                    <item.icon className="size-4" />
-                                    <span>{item.label}</span>
+                                    <span className={SIDEBAR_ICON_SLOT}><item.icon /></span>
+                                    <span className="min-w-0 truncate">{item.label}</span>
                                     {item.badge && (
-                                        <span className="ml-auto rounded-full bg-muted px-1.5 text-[11px] tabular-nums text-muted-foreground" aria-label={item.badge.label}>
+                                        <span className="ml-auto rounded-full bg-foreground/10 px-1.5 text-[11px] font-medium leading-[18px] tabular-nums text-sidebar-accent-foreground" aria-label={item.badge.label}>
                                             {item.badge.count}
                                         </span>
                                     )}
@@ -1517,7 +1527,7 @@ function AppSidebar({
                     </SidebarMenu>
                 </nav>
 
-                <Separator className="mx-3" />
+                <Separator className="mx-3 w-auto bg-sidebar-border" />
 
                 {/* Project Switcher */}
                 {currentWorkspace && projects.length > 0 ? (
@@ -1548,7 +1558,7 @@ function AppSidebar({
                 {/* Selected Project Content - Scrollable */}
                 <SidebarContent className="px-3">
                     {activeProject && currentWorkspace && (
-                        <SidebarGroup className="py-2">
+                        <SidebarGroup className="p-0 py-2">
                             <SidebarGroupContent>
                                 <ProjectContent
                                     project={activeProject}
@@ -1562,21 +1572,22 @@ function AppSidebar({
                 </SidebarContent>
 
                 <SidebarFooter className="p-3 pt-0">
+                    <StarPrompt />
                     <div className="mb-2 flex items-center gap-2">
-                        <Separator className="flex-1 w-auto" />
+                        <Separator className="flex-1 w-auto bg-sidebar-border" />
                         <button
                             type="button"
                             onClick={customize}
                             aria-label="Customize sidebar"
                             title="Customize sidebar"
-                            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-sidebar-muted transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                             <Pencil className="size-3.5" />
                         </button>
                     </div>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                            <button className="flex items-center gap-3 w-full px-2 py-2 hover:bg-accent rounded-lg transition-colors text-left">
+                            <button className="flex items-center gap-3 w-full px-2 py-2 hover:bg-sidebar-accent rounded-md transition-colors text-left">
                                 <Avatar className="size-8">
                                     {user.avatar_display && <AvatarImage src={user.avatar_display} alt="" />}
                                     <AvatarFallback className="bg-gradient-to-br from-brand-blue to-brand-slate text-white text-sm font-semibold">
@@ -1584,10 +1595,10 @@ function AppSidebar({
                                     </AvatarFallback>
                                 </Avatar>
                                 <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-medium truncate">{user.name}</p>
-                                    <p className="text-xs text-muted-foreground truncate">{currentWorkspace?.name || user.email}</p>
+                                    <p className="text-sm font-medium truncate text-sidebar-accent-foreground">{user.name}</p>
+                                    <p className="text-xs text-sidebar-muted truncate">{currentWorkspace?.name || user.email}</p>
                                 </div>
-                                <ChevronsUpDown className="size-4 text-muted-foreground shrink-0" />
+                                <ChevronsUpDown className="size-4 text-sidebar-muted shrink-0" />
                             </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent

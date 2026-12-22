@@ -6,7 +6,8 @@ import type { SidebarPinType } from '@/types';
 /**
  * Pin / unpin an item to its project's "Pinned" sidebar group (BRAI-106). Accessible name
  * "Pin <name>" / "Unpin <name>". The parent row should carry `group/pin` so the button shows on
- * hover; it is always visible while pinned, on keyboard focus and on touch screens.
+ * hover; it is always visible while pinned, on keyboard focus and on touch screens. A pin that
+ * stays visible carries `data-pin-shown`, so a sidebar row keeps room for it (sidebar/rows.tsx).
  */
 export function PinButton({
     projectId,
@@ -36,6 +37,7 @@ export function PinButton({
             aria-label={`${pinned ? 'Unpin' : 'Pin'} ${name}`}
             title={pinned ? 'Unpin from sidebar' : 'Pin to sidebar'}
             data-pinned={pinned || undefined}
+            data-pin-shown={(pinned && !hoverOnly) || undefined}
             onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();

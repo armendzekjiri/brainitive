@@ -3450,10 +3450,12 @@ export function RichLexicalEditor({
                                         "lexical-editor-content outline-none p-4 text-sm prose prose-sm max-w-none",
                                         editable && "pl-16",
                                         !editable && "cursor-default",
-                                        // Typography for documents lives in .lexical-doc (resources/css/app.css)
-                                        documentMode && "lexical-doc px-0 pl-0 py-2 prose-slate dark:prose-invert"
+                                        // Typography lives in .lexical-doc (resources/css/app.css): documents at
+                                        // full size; everything else (issue descriptions, comments, replies) gets the
+                                        // same look one size smaller (.lexical-doc-compact)
+                                        documentMode ? "lexical-doc px-0 pl-0 py-2 prose-slate dark:prose-invert" : "lexical-doc lexical-doc-compact"
                                     )}
-                                    style={{ minHeight, fontFamily: 'Inter, sans-serif' }}
+                                    style={{ minHeight, fontFamily: "'Inter Variable', Inter, sans-serif" }}
                                     aria-placeholder={placeholder}
                                     placeholder={
                                         <div className={cn(

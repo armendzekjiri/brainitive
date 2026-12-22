@@ -290,6 +290,28 @@ export default function MyPage({ entity }: Props) {
 - Radii: `rounded-2xl` cards, `rounded-xl` buttons, `rounded-full` badges.
 - Animations (`app.css`): `.animate-fade-in`, `.animate-fade-in-up`, `.animate-pulse-slow`.
 - Content width `max-w-6xl mx-auto`; section padding `px-6 py-24 sm:py-32`.
+- **UI font:** `'Inter Variable'` (variable, self-hosted, with the optical-size axis: large text
+  gets the display cut automatically — don't set `font-optical-sizing` or `opsz` by hand) through
+  `font-sans`; any weight works (`font-[475]`). Don't set Inter `font-feature-settings` globally. The static `'Inter'` and
+  `'Hanken Grotesk'` files stay for lead forms / public snippets, which name the family themselves.
+- **Sidebar rows:** never hand-write a row's classes in `AppLayout`. Use `components/sidebar/rows.tsx`
+  (`SIDEBAR_ROW`, `SIDEBAR_ROW_LINK`, `SIDEBAR_ROW_SIMPLE`, `SIDEBAR_ICON_SLOT`, `SidebarRowActions`,
+  …) and the `sidebar-*` colours (`text-sidebar-muted`, `bg-sidebar-accent` hover, `bg-sidebar-active`
+  current) — not `bg-accent` / `text-muted-foreground`, which are tuned for white surfaces. The row
+  of the open page gets `SIDEBAR_ROW_ACTIVE` + `aria-current="page"`. Buttons inside a row show with
+  `group-hover/row:`, never the bare `group-hover:` (KNOWLEDGE → "Sidebar").
+- **Pages in the Outline look** (workspace home, project page, project settings, task list): a white
+  page (`min-h-full bg-card`), full width with `px-6 md:px-10 xl:px-14`, lists as rows with a grey
+  hover (no boxes), section labels in the sidebar's header style. Colour comes from the thing itself
+  — `components/tone.tsx` (`tint(color, %)`, `tone(color)` + `TONED`) for tinted cards / chips /
+  washes — not from borders and shadows. Settings pages wrap their `<Card>`s in `FLAT_CARDS`
+  (`components/ui/flat-cards.tsx`) instead of rewriting them. Helper files with class names must be
+  `.tsx`: Tailwind does not scan `.ts`.
+- **Form fields:** `ui/input`, `ui/textarea`, `ui/select` have no shadow and no focus glow; focus
+  darkens the border. **Every field keeps a visible outline** — no borderless "write on the page"
+  inputs. The one exception is a field inside its own framed box (task composer), which is bare:
+  `border-0 p-0 shadow-none ring-0 focus:ring-0` — a raw `<input>` otherwise gets the forms plugin's
+  blue focus box.
 - **Page icons:** always render through `components/page/PageIcon.tsx` (`<PageIcon icon=… />`, or
   `isImageIcon()` for a custom element) — an uploaded icon is a `data:` URL, never print it as text.
 - **Pages for people outside the workspace** (feedback / client portals) use `Layouts/PortalLayout.tsx`
@@ -349,6 +371,11 @@ through `app/Support/Mcp/PageContentConverter`.
 
 **Document mode (pages).** `Pages/Pages/Show.tsx` renders `RichLexicalEditor` with
 `documentMode` — an Outline/Evernote-style writing surface:
+- Layout: one scroll container holds the document column and the sticky contents list (a CSS grid,
+  `showToc`); never give the contents list its own scroll panel again (it put a scrollbar between
+  text and list). The page icon sits on the title's line, in the left gutter.
+- The same typography, one size smaller, applies to every other `RichLexicalEditor` (issue
+  descriptions, comments, replies) through `.lexical-doc-compact` — don't restyle those separately.
 - Typography lives in one scoped block, `.lexical-doc` in `resources/css/app.css` (two-class
   selectors so it beats both the Lexical `theme` utilities and `.prose`). Change document
   styling there — don't add `prose-*` modifiers to the `ContentEditable`.
@@ -412,6 +439,11 @@ Pages work like Confluence. Keep these rules when touching pages:
   blue). Use `STATUS_CATEGORY_CLASSES` / `StatusLozenge` instead of column colours for status.
 - Cards: summary first, metadata in the footer (type icon + key left; points, priority,
   assignee right). Keep new card metadata in that footer, not in extra rows.
+- Look (Outline-style redesign): the board sits on a white page (`bg-card`), lanes are
+  `rounded-lg bg-muted/70`, cards have a hairline (`border-border`, darker on hover) instead of a
+  shadow, labels are sentence case. A card is created **in the column** (`CreateItemDialog` is an
+  inline composer, not a modal): keep its name "Create card" and the "What needs to be done?"
+  placeholder, the e2e helpers find it by them.
 - No buttons without handlers — wire them or leave them out.
 - **`items.completed_at` follows the column** (`Item::saving`, BRAI-346): don't compute it in a feature when you
   change `column_id` through the model. Set it yourself only to carry a known date (an import's resolved date);

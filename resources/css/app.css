@@ -1,4 +1,10 @@
 /* Local fonts (no external requests) — Latin subset, weights 400–700 */
+/* UI font: variable Inter (any weight, e.g. the sidebar's 475) with its optical-size axis: the
+   browser picks the cut by font size on its own (font-optical-sizing: auto), so titles and headings
+   get Inter's display cut — tighter and finer, the closest free match to San Francisco — while
+   small text keeps the text cut. The static 'Inter' files below stay for places that name the
+   family themselves (lead forms, public snippets). */
+@import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource/inter/latin-400.css';
 @import '@fontsource/inter/latin-500.css';
 @import '@fontsource/inter/latin-600.css';
@@ -55,13 +61,17 @@
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
     --radius: 0.5rem;
-    --sidebar-background: 0 0% 100%;
+    /* Sidebar: a tinted grey panel with neutral hover / active steps (no blue), row text in a
+       dark slate (--sidebar-muted) that turns to --sidebar-accent-foreground on hover / when current */
+    --sidebar-background: 212 31% 95%;
     --sidebar-foreground: 209 30% 14%;
+    --sidebar-muted: 214 17% 37%;
     --sidebar-primary: 206 88% 46%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 206 50% 95%;
-    --sidebar-accent-foreground: 206 88% 35%;
-    --sidebar-border: 210 18% 90%;
+    --sidebar-accent: 212 31% 90%;
+    --sidebar-accent-foreground: 209 30% 10%;
+    --sidebar-active: 212 31% 85%;
+    --sidebar-border: 212 25% 87%;
     --sidebar-ring: 206 88% 46%;
   }
   .dark {
@@ -93,10 +103,12 @@
     --chart-5: 340 75% 55%;
     --sidebar-background: 209 35% 8%;
     --sidebar-foreground: 210 20% 90%;
+    --sidebar-muted: 213 16% 66%;
     --sidebar-primary: 206 85% 55%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 209 30% 15%;
-    --sidebar-accent-foreground: 210 20% 90%;
+    --sidebar-accent: 209 30% 13%;
+    --sidebar-accent-foreground: 210 20% 96%;
+    --sidebar-active: 209 28% 18%;
     --sidebar-border: 209 30% 15%;
     --sidebar-ring: 206 85% 55%;
   }
@@ -107,11 +119,10 @@
     @apply border-border;
   }
   html {
-    font-family: 'Hanken Grotesk', 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
   }
   body {
     @apply bg-background text-foreground antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
@@ -562,7 +573,7 @@ html {
 .doc-surface {
   --doc-fg: 225 15% 9%;
   --doc-muted: 220 8% 45%;
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 .dark .doc-surface {
   --doc-fg: 220 14% 92%;
@@ -571,67 +582,73 @@ html {
 .doc-surface .doc-title {
   font-family: inherit;
   color: hsl(var(--doc-fg));
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
 }
 
+/* Values follow Outline's editor (shared/editor/components/Styles.ts): headings 28 / 22 / 18 / 16px
+   at weight 600, quotes with a thin bar, rounded tables with a tinted header, text-coloured links. */
 .lexical-editor-content.lexical-doc {
   --doc-fg: 225 15% 9%;
   --doc-muted: 220 8% 45%;
+  --doc-divider: 212 26% 88%;
+  --doc-code-bg: 210 38% 97%;
+  --doc-code-border: 204 12% 92%;
   font-size: 16px;
-  line-height: 1.7;
+  line-height: 1.65;
   color: hsl(var(--doc-fg));
   caret-color: hsl(var(--primary));
 }
 .dark .lexical-editor-content.lexical-doc {
   --doc-fg: 220 14% 92%;
   --doc-muted: 220 8% 62%;
+  --doc-divider: 225 12% 22%;
+  --doc-code-bg: 226 18% 14%;
+  --doc-code-border: 225 12% 22%;
 }
 .lexical-editor-content.lexical-doc > :first-child {
   margin-top: 0;
 }
 .lexical-editor-content.lexical-doc p {
-  margin: 0.5rem 0;
-  line-height: 1.7;
+  margin: 0.6em 0;
+  line-height: 1.65;
 }
 .lexical-editor-content.lexical-doc h1,
 .lexical-editor-content.lexical-doc h2,
 .lexical-editor-content.lexical-doc h3,
 .lexical-editor-content.lexical-doc h4 {
   color: hsl(var(--doc-fg));
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+  margin: 1.5em 0 0.3em;
 }
 .lexical-editor-content.lexical-doc h1 {
-  font-size: 1.875rem;
-  line-height: 1.25;
-  margin: 2.25rem 0 0.5rem;
+  font-size: 28px;
 }
 .lexical-editor-content.lexical-doc h2 {
-  font-size: 1.5rem;
-  font-weight: 650;
-  line-height: 1.3;
-  margin: 2rem 0 0.4rem;
+  font-size: 22px;
 }
 .lexical-editor-content.lexical-doc h3 {
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.35;
-  margin: 1.6rem 0 0.3rem;
+  font-size: 18px;
+  margin-top: 1.4em;
 }
 .lexical-editor-content.lexical-doc h4 {
-  font-size: 1.05rem;
-  font-weight: 600;
-  margin: 1.25rem 0 0.25rem;
+  font-size: 16px;
+  margin-top: 1.3em;
+}
+/* the text right under a heading sits close to it */
+.lexical-editor-content.lexical-doc :is(h1, h2, h3, h4) + :is(p, ul, ol) {
+  margin-top: 0.3em;
 }
 .lexical-editor-content.lexical-doc ul,
 .lexical-editor-content.lexical-doc ol {
-  margin: 0.5rem 0;
-  padding-left: 1.5rem;
+  margin: 0.6em 0;
+  padding-left: 1.6em;
 }
 .lexical-editor-content.lexical-doc li {
-  margin: 0.05rem 0;
-  padding-left: 0.25rem;
-  line-height: 1.6;
+  margin: 0.25em 0 0;
+  padding-left: 0.2em;
+  line-height: 1.65;
 }
 .lexical-editor-content.lexical-doc li::marker {
   color: hsl(var(--doc-muted));
@@ -645,29 +662,149 @@ html {
   padding-left: 1.75rem;
   list-style: none;
 }
+/* Quote: the text keeps its colour; a thin rounded bar marks it */
 .lexical-editor-content.lexical-doc blockquote {
-  margin: 1rem 0;
-  padding: 0.15rem 0 0.15rem 1rem;
-  border-left: 3px solid hsl(var(--border));
-  color: hsl(var(--doc-muted));
+  position: relative;
+  margin: 0.75em 0;
+  padding: 8px 10px 8px 1.5em;
+  border-left: 0;
+  color: hsl(var(--doc-fg));
   font-style: normal;
   font-weight: 400;
+}
+.lexical-editor-content.lexical-doc blockquote::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: hsl(var(--doc-divider));
+}
+.lexical-editor-content.lexical-doc blockquote > p {
+  margin: 0;
 }
 .lexical-editor-content.lexical-doc blockquote p::before,
 .lexical-editor-content.lexical-doc blockquote p::after {
   content: none;
 }
+/* Links are text-coloured with a soft underline that firms up on hover */
 .lexical-editor-content.lexical-doc a {
-  color: hsl(var(--primary));
+  color: hsl(var(--doc-fg));
   font-weight: 500;
   text-decoration: underline;
-  text-decoration-color: hsl(var(--primary) / 0.35);
+  text-decoration-color: hsl(var(--doc-fg) / 0.35);
   text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  text-underline-offset: 0.15em;
 }
 .lexical-editor-content.lexical-doc a:hover {
-  text-decoration-color: hsl(var(--primary));
+  text-decoration-color: hsl(var(--doc-fg));
 }
+/* Tables: one rounded frame, hairlines between cells, a tinted header row */
+.lexical-editor-content.lexical-doc table {
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid hsl(var(--doc-divider));
+  border-radius: 6px;
+  margin: 0.75em 0;
+  font-size: 15px;
+}
+.lexical-editor-content.lexical-doc :is(td, th) {
+  border: 0;
+  border-left: 1px solid hsl(var(--doc-divider));
+  border-top: 1px solid hsl(var(--doc-divider));
+  padding: 6px 10px;
+  line-height: 1.5;
+}
+.lexical-editor-content.lexical-doc :is(td, th) {
+  text-align: start;
+  vertical-align: top;
+}
+.lexical-editor-content.lexical-doc :is(td, th) > p {
+  margin: 0;
+  line-height: 1.5;
+}
+.lexical-editor-content.lexical-doc tr > :first-child {
+  border-left: 0;
+}
+.lexical-editor-content.lexical-doc tr:first-child > * {
+  border-top: 0;
+}
+.lexical-editor-content.lexical-doc th {
+  background-color: hsl(var(--doc-divider) / 0.3);
+  color: hsl(var(--doc-muted));
+  font-weight: 500;
+}
+.lexical-editor-content.lexical-doc tr:first-child > :first-child { border-top-left-radius: 5px; }
+.lexical-editor-content.lexical-doc tr:first-child > :last-child { border-top-right-radius: 5px; }
+.lexical-editor-content.lexical-doc tr:last-child > :first-child { border-bottom-left-radius: 5px; }
+.lexical-editor-content.lexical-doc tr:last-child > :last-child { border-bottom-right-radius: 5px; }
+/* The same look one size smaller, for rich text that is not a document: issue descriptions,
+   comments, ticket replies (every RichLexicalEditor without documentMode). */
+.lexical-editor-content.lexical-doc.lexical-doc-compact {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.lexical-editor-content.lexical-doc.lexical-doc-compact p,
+.lexical-editor-content.lexical-doc.lexical-doc-compact li {
+  line-height: 1.6;
+}
+.lexical-editor-content.lexical-doc.lexical-doc-compact p {
+  margin: 0.5em 0;
+}
+/* (the compact paragraph margin must not reach into table cells and quotes) */
+.lexical-editor-content.lexical-doc.lexical-doc-compact :is(td, th, blockquote) > p {
+  margin: 0;
+}
+.lexical-editor-content.lexical-doc.lexical-doc-compact :is(h1, h2, h3, h4) {
+  margin: 1.3em 0 0.3em;
+}
+.lexical-editor-content.lexical-doc.lexical-doc-compact h1 { font-size: 22px; }
+.lexical-editor-content.lexical-doc.lexical-doc-compact h2 { font-size: 18px; }
+.lexical-editor-content.lexical-doc.lexical-doc-compact h3 { font-size: 16px; }
+.lexical-editor-content.lexical-doc.lexical-doc-compact h4 { font-size: 14px; }
+.lexical-editor-content.lexical-doc.lexical-doc-compact table { font-size: 13.5px; }
+.lexical-editor-content.lexical-doc.lexical-doc-compact .lexical-code-block { font-size: 13px; }
+
+/* Rich text shown without the editor (comments: `lexical-doc … rich-html`) has plain tags: no theme
+   classes on lists, code without the pill span, <pre> instead of the editor's code block. */
+.lexical-editor-content.lexical-doc.rich-html > :first-child {
+  margin-top: 0;
+}
+.lexical-editor-content.lexical-doc.rich-html > :last-child {
+  margin-bottom: 0;
+}
+.lexical-editor-content.lexical-doc.rich-html ul { list-style: disc; }
+.lexical-editor-content.lexical-doc.rich-html ol { list-style: decimal; }
+.lexical-editor-content.lexical-doc.rich-html li + li { margin-top: 0.25em; }
+.lexical-editor-content.lexical-doc.rich-html table { width: auto; max-width: 100%; }
+.lexical-editor-content.lexical-doc.rich-html :not(pre) > code {
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 0.875em;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: hsl(var(--doc-code-bg));
+  border: 1px solid hsl(var(--doc-code-border));
+}
+.lexical-editor-content.lexical-doc.rich-html pre {
+  margin: 0.75em 0;
+  padding: 10px 14px;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--doc-code-border));
+  background: hsl(var(--doc-code-bg));
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+.lexical-editor-content.lexical-doc.rich-html pre code {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+}
+
 /* Inline code: the Lexical theme span carries the pill; the <code> wrapper stays bare */
 .lexical-editor-content.lexical-doc code:not(.lexical-code-block) {
   padding: 0;
@@ -680,6 +817,8 @@ html {
   font-weight: 400;
   padding: 0.1em 0.35em;
   border-radius: 4px;
+  background: hsl(var(--doc-code-bg));
+  border: 1px solid hsl(var(--doc-code-border));
 }
 
 /* Focus mode (BRAI-466): the page header fades while you type and comes back on mouse move,
@@ -695,12 +834,20 @@ html {
   content: none;
 }
 .lexical-editor-content.lexical-doc .lexical-code-block {
-  margin: 1rem 0;
-  border-radius: 8px;
+  margin: 0.75em 0;
+  border-radius: 6px;
+  border: 1px solid hsl(var(--doc-code-border));
+  background-color: hsl(var(--doc-code-bg));
+  font-size: 14px;
+  line-height: 1.5;
+}
+.lexical-editor-content.lexical-doc .lexical-code-block::before {
+  background-color: hsl(var(--doc-code-bg));
 }
 .lexical-editor-content.lexical-doc hr {
-  margin: 2rem 0;
-  border-color: hsl(var(--border));
+  margin: 1.25em 0;
+  border: 0;
+  border-top: 1px solid hsl(var(--doc-divider));
 }
 .lexical-editor-content.lexical-doc img {
   border-radius: 6px;
@@ -811,6 +958,7 @@ html.desktop :is(button, [role="button"], [role="tab"], [role="menuitem"], [role
   html.desktop-glass:not(.dark) [data-sidebar="sidebar"] {
     background: transparent;
     --sidebar-accent: 0 0% 0% / 0.07;
+    --sidebar-active: 0 0% 0% / 0.12;
   }
 }
 @media (prefers-color-scheme: dark) {
@@ -821,5 +969,6 @@ html.desktop :is(button, [role="button"], [role="tab"], [role="menuitem"], [role
   html.desktop-glass.dark [data-sidebar="sidebar"] {
     background: transparent;
     --sidebar-accent: 0 0% 100% / 0.09;
+    --sidebar-active: 0 0% 100% / 0.15;
   }
 }

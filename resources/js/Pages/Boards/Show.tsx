@@ -223,10 +223,10 @@ function ItemCard({
             onClick={() => onEdit(item)}
             className={cn(
                 'group relative flex flex-col gap-2 cursor-pointer',
-                'rounded-[4px] bg-card px-3 pt-2.5 pb-2',
-                // Jira-like elevation: hairline outline + 1px drop, a touch more on hover
-                'shadow-[0_1px_1px_rgba(9,30,66,0.25),0_0_1px_rgba(9,30,66,0.31)] dark:shadow-[0_0_0_1px_hsl(var(--border))]',
-                'transition-colors duration-100 hover:bg-secondary/60 dark:hover:bg-secondary/40',
+                'rounded-md bg-card px-3 pt-2.5 pb-2',
+                // a hairline and the faintest lift; the hairline darkens on hover (no fill change)
+                'border border-border shadow-[0_1px_0_rgba(15,23,42,0.04)]',
+                'transition-colors duration-100 hover:border-foreground/30',
                 // the right-click menu acts on this card
                 'data-[context-target]:ring-2 data-[context-target]:ring-primary/60',
             )}
@@ -364,7 +364,7 @@ function ItemCard({
             {/* Nested subtasks (same column) */}
             {subtasks && subtasks.length > 0 && (
                 <div className="mt-0.5 overflow-hidden rounded-lg border border-border/60 bg-secondary/30">
-                    <div className="flex items-center gap-1.5 px-2.5 pt-1.5 pb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <div className="flex items-center gap-1.5 px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-[0.03em] text-muted-foreground">
                         <CheckSquare className="size-3" />
                         Subtasks
                         <span className="font-normal normal-case">{subtasks.length}</span>
@@ -447,7 +447,8 @@ function ItemCard({
     );
 }
 
-// Create Item Dialog
+// Create a card right in the column: "+ Create" turns into a card-shaped composer that stays open
+// for the next card (Enter adds, Esc closes). It keeps the accessible name "Create card".
 function CreateItemDialog({
     column,
     workspace,
@@ -474,7 +475,8 @@ function CreateItemDialog({
         setLocalOpen(value);
         onOpenChange?.(value);
     };
-    const inputRef = useRef<HTMLInputElement>(null);
+    const inputRef = useRef<HTMLTextAreaElement>(null);
+    const [parentShown, setParentShown] = useState(false);
     const subtaskTypeId = itemTypes.find((t) => t.slug === 'subtask')?.id?.toString();
     const { data, setData, post, processing, reset } = useForm({
         title: '',
@@ -494,6 +496,7 @@ function CreateItemDialog({
 
     const closeDialog = () => {
         setIsCreating(false);
+        setParentShown(false);
         reset();
         setData('parent_id', '');
     };
@@ -517,82 +520,84 @@ function CreateItemDialog({
     };
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
-        if (e.key === 'Escape') {
+        // Esc inside an open type / parent list only closes that list
+        if (e.key === 'Escape' && !(e.target as HTMLElement).closest('[role="listbox"]')) {
             closeDialog();
         }
     };
 
+    if (!isCreating) {
+        return (
+            <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start text-muted-foreground hover:text-foreground gap-2 h-9"
+                onClick={() => setIsCreating(true)}
+            >
+                <Plus className="size-4" />
+                Create
+            </Button>
+        );
+    }
+
+    const showParent = isSubtask || parentShown || (data.parent_id !== '' && data.parent_id != null);
+    const pickerClass = 'h-7 gap-1.5 rounded-[5px] px-2 text-[13px] [&>svg]:size-3.5';
+
     return (
-        <Dialog
-            open={isCreating}
-            onOpenChange={(open) => {
-                if (open) {
-                    setIsCreating(true);
-                } else {
-                    closeDialog();
-                }
-            }}
+        <form
+            role="dialog"
+            aria-label="Create card"
+            onSubmit={handleSubmit}
+            onKeyDown={handleKeyDown}
+            className="rounded-md border border-border bg-card shadow-[0_1px_0_rgba(15,23,42,0.04)] transition-colors focus-within:border-foreground/40"
         >
-            <DialogTrigger asChild>
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    className="w-full justify-start text-muted-foreground hover:text-foreground gap-2 h-9"
-                >
-                    <Plus className="size-4" />
-                    Create
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-md p-0 overflow-hidden">
-                <DialogHeader className="border-b px-5 py-4">
-                    <DialogTitle className="text-base">Create card</DialogTitle>
-                    <DialogDescription>
-                        Add a card to {column.name}.
-                    </DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleSubmit} className="space-y-4 px-5 py-4">
-                    <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-muted-foreground">Title</Label>
-                        <Input
-                            ref={inputRef}
-                            value={data.title}
-                            onChange={(e) => setData('title', e.target.value)}
-                            onKeyDown={handleKeyDown}
-                            placeholder="What needs to be done?"
-                            className="h-9 text-sm"
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-muted-foreground">Type</Label>
-                        <Select value={data.item_type_id || ''} onValueChange={(v) => setData('item_type_id', v)}>
-                            <SelectTrigger className="h-9 text-sm">
-                                <SelectValue placeholder="Type" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {itemTypes.map((type) => (
-                                    <SelectItem key={type.id} value={String(type.id)}>
-                                        <div className="flex items-center gap-2">
-                                            <ItemTypeIcon type={type} />
-                                            {type.name}
-                                        </div>
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label className="text-xs font-semibold text-muted-foreground">
-                            Parent task {isSubtask && <span className="text-destructive">*</span>}
-                        </Label>
+            <div className="px-3 pb-2 pt-2.5">
+                <textarea
+                    ref={inputRef}
+                    rows={2}
+                    value={data.title}
+                    onChange={(e) => setData('title', e.target.value.replace(/\n/g, ' '))}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                            e.currentTarget.form?.requestSubmit();
+                        }
+                    }}
+                    placeholder="What needs to be done?"
+                    aria-label="Card title"
+                    maxLength={255}
+                    // a bare field: the card frame around the composer is the input's frame
+                    className="block w-full resize-none border-0 bg-transparent p-0 text-[14px] leading-[1.42] shadow-none outline-none ring-0 placeholder:text-muted-foreground/70 focus:border-0 focus:outline-none focus:ring-0"
+                />
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <Select value={data.item_type_id || ''} onValueChange={(v) => setData('item_type_id', v)}>
+                        <SelectTrigger className={cn(pickerClass, 'w-auto max-w-full')} aria-label="Type">
+                            <SelectValue placeholder="Type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {itemTypes.map((type) => (
+                                <SelectItem key={type.id} value={String(type.id)}>
+                                    <div className="flex items-center gap-2">
+                                        <ItemTypeIcon type={type} />
+                                        {type.name}
+                                    </div>
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    {showParent ? (
                         <Select
                             value={data.parent_id === '' || data.parent_id == null ? 'none' : String(data.parent_id)}
                             onValueChange={(v) => setData('parent_id', v === 'none' ? '' : Number(v))}
                         >
-                            <SelectTrigger className="h-9 text-sm">
-                                <SelectValue placeholder="None" />
+                            <SelectTrigger
+                                className={cn(pickerClass, 'min-w-0 max-w-full flex-1', isSubtask && (data.parent_id === '' || data.parent_id == null) && 'border-destructive/60')}
+                                aria-label={isSubtask ? 'Parent task (required)' : 'Parent task'}
+                            >
+                                <SelectValue placeholder="Parent task" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="none">None</SelectItem>
+                                <SelectItem value="none">{isSubtask ? 'Choose the parent task…' : 'No parent'}</SelectItem>
                                 {rootItems.map((r) => (
                                     <SelectItem key={r.id} value={String(r.id)}>
                                         {(r as Item & { depth?: number }).depth ? <span className="text-muted-foreground">{'\u00a0\u00a0↳ '}</span> : null}
@@ -601,23 +606,27 @@ function CreateItemDialog({
                                 ))}
                             </SelectContent>
                         </Select>
-                    </div>
-                    <div className="flex items-center justify-end gap-2 border-t pt-4">
-                        <Button
+                    ) : (
+                        <button
                             type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={closeDialog}
+                            onClick={() => setParentShown(true)}
+                            className="h-7 rounded-[5px] px-2 text-[13px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                         >
-                            Cancel
-                        </Button>
-                        <Button type="submit" size="sm" disabled={processing || !canSubmit}>
-                            Create
-                        </Button>
-                    </div>
-                </form>
-            </DialogContent>
-        </Dialog>
+                            + Parent
+                        </button>
+                    )}
+                </div>
+            </div>
+            <div className="flex items-center gap-1.5 border-t border-border/70 px-2 py-1.5">
+                <span className="mr-auto whitespace-nowrap pl-1 text-[11px] text-muted-foreground">Enter to add</span>
+                <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={closeDialog}>
+                    Cancel
+                </Button>
+                <Button type="submit" size="sm" className="h-7 px-2.5 text-xs font-semibold" disabled={processing || !canSubmit}>
+                    Create
+                </Button>
+            </div>
+        </form>
     );
 }
 
@@ -746,10 +755,10 @@ function QuickFilterChip({ active, onClick, icon, label }: { active: boolean; on
             onClick={onClick}
             aria-pressed={active}
             className={cn(
-                'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[4px] text-[13px] font-medium transition-colors whitespace-nowrap',
+                'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-md text-[13px] font-medium transition-colors whitespace-nowrap',
                 active
                     ? 'bg-primary/10 text-primary'
-                    : 'text-foreground/80 hover:bg-secondary',
+                    : 'text-foreground/75 hover:bg-muted hover:text-foreground',
             )}
         >
             {icon}
@@ -856,7 +865,7 @@ function BoardColumnComponent({
     return (
         <section
             className={cn(
-                'flex-shrink-0 w-[272px] h-full min-h-0 flex flex-col rounded-md bg-muted/60 dark:bg-secondary/30 transition-[background-color,opacity]',
+                'flex-shrink-0 w-[272px] h-full min-h-0 flex flex-col rounded-lg bg-muted/70 dark:bg-secondary/30 transition-[background-color,opacity]',
                 isDragOver && !blockedReason && 'bg-primary/[0.07] ring-2 ring-primary/30',
                 isOverWip && 'bg-destructive/[0.08] dark:bg-destructive/[0.12]',
                 blockedReason && 'opacity-60',
@@ -869,12 +878,12 @@ function BoardColumnComponent({
             {/* Column Header */}
             <header className="group/col flex shrink-0 items-center justify-between pl-3 pr-1.5 pt-2.5 pb-2">
                 <div className="flex items-center gap-1.5 min-w-0">
-                    <h3 className="m-0 truncate text-[12px] font-semibold uppercase tracking-[0.03em] text-muted-foreground" title={column.name}>
+                    <h3 className="m-0 truncate text-[13px] font-semibold tracking-[0.03em] text-foreground/70" title={column.name}>
                         {column.name}
                     </h3>
                     <span
                         className={cn(
-                            'shrink-0 text-[12px] font-semibold text-muted-foreground',
+                            'shrink-0 text-[12px] font-medium tabular-nums text-muted-foreground',
                             isAtWip && 'text-amber-700 dark:text-amber-400',
                             isOverWip && 'text-red-600 dark:text-red-400',
                         )}
@@ -968,7 +977,7 @@ function BoardColumnComponent({
             </Dialog>
 
             {blockedReason && (
-                <div role="note" className="mx-1.5 mb-1.5 flex items-start gap-1.5 rounded-[4px] border border-dashed border-border bg-background/80 px-2 py-1.5 text-[11px] leading-snug text-muted-foreground">
+                <div role="note" className="mx-1.5 mb-1.5 flex items-start gap-1.5 rounded-[4px] border border-dashed border-border bg-card/80 px-2 py-1.5 text-[11px] leading-snug text-muted-foreground">
                     <Lock className="mt-px size-3 shrink-0" />
                     <span>{blockedReason}</span>
                 </div>
@@ -1113,11 +1122,11 @@ function SwimlaneBoard({
     const width = 'w-[272px]';
 
     return (
-        <div className="flex-1 min-h-0 overflow-auto bg-background">
+        <div className="flex-1 min-h-0 overflow-auto bg-card">
             <div className="inline-flex min-w-full flex-col gap-2 p-[14px_20px_20px]">
-                <div className="sticky top-0 z-10 -mt-[14px] flex gap-3 bg-background pt-[14px] pb-1">
+                <div className="sticky top-0 z-10 -mt-[14px] flex gap-3 bg-card pt-[14px] pb-1">
                     {columns.map((c) => (
-                        <div key={c.id} className={cn(width, 'shrink-0 rounded-md bg-muted/60 dark:bg-secondary/30 px-3 py-2 text-[12px] font-semibold uppercase tracking-[0.03em] text-muted-foreground')}>
+                        <div key={c.id} className={cn(width, 'shrink-0 rounded-lg bg-muted/70 dark:bg-secondary/30 px-3 py-2 text-[13px] font-semibold tracking-[0.03em] text-foreground/70')}>
                             {c.name} <span className="ml-1">{c.items?.length ?? 0}</span>
                             {olderDone.get(c.id) && <OlderDoneNote {...olderDone.get(c.id)!} compact />}
                         </div>
@@ -1151,7 +1160,7 @@ function SwimlaneBoard({
                                                 onDragOver={(e) => { e.preventDefault(); setOver(key); }}
                                                 onDragLeave={() => setOver((o) => (o === key ? null : o))}
                                                 onDrop={(e) => { setOver(null); onDropCell(e, column, lane); }}
-                                                className={cn(width, 'shrink-0 min-h-[56px] flex flex-col gap-1.5 rounded-md bg-muted/40 dark:bg-secondary/20 p-1.5 transition-colors', over === key && 'bg-primary/[0.07] ring-2 ring-primary/30')}
+                                                className={cn(width, 'shrink-0 min-h-[56px] flex flex-col gap-1.5 rounded-lg bg-muted/50 dark:bg-secondary/20 p-1.5 transition-colors', over === key && 'bg-primary/[0.07] ring-2 ring-primary/30')}
                                             >
                                                 {cell?.top.map((item) => (
                                                     <ItemCard
@@ -1245,7 +1254,7 @@ function ItemEditModal({
 
 
                     {/* ── Header ─────────────────────────────────────────── */}
-                    <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b bg-background shrink-0">
+                    <div className="flex items-center justify-between px-4 sm:px-6 py-3 border-b bg-card shrink-0">
                         <nav className="flex items-center gap-1.5 min-w-0 text-[13px] text-muted-foreground" aria-label="Breadcrumb">
                             <span className="truncate">{project.name}</span>
                             <span aria-hidden>/</span>
@@ -1297,7 +1306,7 @@ function ItemEditModal({
                         <div className="flex-1 overflow-y-auto min-w-0">
                             <ItemDetailMain d={d} />
                         </div>
-                        <div className="hidden lg:block w-[340px] shrink-0 overflow-y-auto bg-background">
+                        <div className="hidden lg:block w-[340px] shrink-0 overflow-y-auto bg-card">
                             <div className="px-5 py-5">
                                 <ItemDetailSidebar d={d} />
                             </div>
@@ -1557,7 +1566,7 @@ function ListView({
     );
 
     return (
-        <div className="flex-1 overflow-auto bg-background">
+        <div className="flex-1 overflow-auto bg-card">
             <div className={cn('p-6', selectedItems.length > 0 && 'max-sm:pb-24')}>
                 {customFields.length > 0 && (
                     <div className="mb-3 flex justify-end">
@@ -1569,7 +1578,7 @@ function ListView({
                                 </button>
                             </PopoverTrigger>
                             <PopoverContent className="w-60 p-2" align="end">
-                                <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Show columns</p>
+                                <p className="px-2 pb-1.5 text-[13px] font-semibold tracking-[0.03em] text-foreground/70">Show columns</p>
                                 <div className="max-h-72 overflow-y-auto">
                                     {customFields.map((field) => {
                                         const shown = !hiddenFieldIds.includes(field.id);
@@ -2083,7 +2092,7 @@ function GanttView({
     }, [sidebarW]);
 
     return (
-        <div className="flex-1 overflow-auto bg-background relative" ref={scrollRef}
+        <div className="flex-1 overflow-auto bg-card relative" ref={scrollRef}
             onScroll={(e) => {
                 const el = e.currentTarget;
                 // Sync header horizontal scroll
@@ -2110,8 +2119,8 @@ function GanttView({
             <div style={{ minWidth: TOTAL_WIDTH + sidebarW }}>
 
                 {/* ── Sticky header row: "Items" label + date header ── */}
-                <div className="sticky top-0 z-20 flex bg-background border-b">
-                    <div className="relative flex-shrink-0 border-r h-12 px-4 flex items-center font-medium text-sm sticky left-0 bg-background z-30" style={{ width: sidebarW }}>
+                <div className="sticky top-0 z-20 flex bg-card border-b">
+                    <div className="relative flex-shrink-0 border-r h-12 px-4 flex items-center font-medium text-sm sticky left-0 bg-card z-30" style={{ width: sidebarW }}>
                         Items
                         {!isMobile && <ColumnResizeHandle {...handleProps('items', 'Items')} />}
                     </div>
@@ -2124,7 +2133,7 @@ function GanttView({
                 {/* ── Body: sidebar (sticky-left) + timeline rows ── */}
                 <div className="flex">
                     {/* Left sidebar — sticky left, solid bg so timeline doesn't bleed through */}
-                    <div className="flex-shrink-0 border-r sticky left-0 z-10 bg-background" style={{ width: sidebarW }}>
+                    <div className="flex-shrink-0 border-r sticky left-0 z-10 bg-card" style={{ width: sidebarW }}>
                         {visibleItems.map((item) => (
                             <div
                                 key={item.id}
@@ -2380,7 +2389,7 @@ function CalendarView({
     const today = new Date();
 
     return (
-        <div className="flex-1 overflow-auto bg-background p-6">
+        <div className="flex-1 overflow-auto bg-card p-6">
             {/* Calendar Header */}
             <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-4">
@@ -2903,7 +2912,8 @@ export default function BoardsShow({
         <AppLayout>
             <Head title={`${board.name} - ${project.name}`} />
 
-            <div className="flex flex-col h-full overflow-hidden">
+            {/* White page like the rest of the redesign: grey lanes, cards with a hairline, sentence-case labels */}
+            <div className="flex flex-col h-full overflow-hidden bg-card">
                 <BoardHeader
                     workspace={workspace}
                     project={project}
@@ -2970,7 +2980,7 @@ export default function BoardsShow({
                                         active && 'z-10',
                                     )}
                                 >
-                                    <Avatar className={cn('size-8 ring-2 ring-background', active && 'ring-primary')}>
+                                    <Avatar className={cn('size-8 ring-2 ring-card', active && 'ring-primary')}>
                                         {u.avatar_display && <AvatarImage src={u.avatar_display} alt={u.name} />}
                                         <AvatarFallback className="text-[11px] bg-brand-slate text-white font-bold">{u.name.charAt(0)}</AvatarFallback>
                                     </Avatar>
@@ -2978,7 +2988,7 @@ export default function BoardsShow({
                             );
                         })}
                         {projectUsers.length > 6 && (
-                            <span className="-ml-1 size-8 rounded-full bg-muted ring-2 ring-background grid place-items-center text-[11px] font-semibold text-muted-foreground">
+                            <span className="-ml-1 size-8 rounded-full bg-muted ring-2 ring-card grid place-items-center text-[11px] font-semibold text-muted-foreground">
                                 +{projectUsers.length - 6}
                             </span>
                         )}
@@ -3019,7 +3029,7 @@ export default function BoardsShow({
                                     <button
                                         className={cn(
                                             'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[4px] text-[13px] font-medium border cursor-pointer transition-colors',
-                                            laneMode !== 'none' ? 'border-primary/40 bg-primary/5 text-foreground' : 'border-border bg-background text-muted-foreground hover:text-foreground',
+                                            laneMode !== 'none' ? 'border-primary/40 bg-primary/5 text-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground',
                                         )}
                                         aria-label="Swimlanes"
                                     >
@@ -3067,7 +3077,7 @@ export default function BoardsShow({
                             </PopoverTrigger>
                             <PopoverContent className="w-80 p-4 space-y-4 max-h-[75vh] overflow-y-auto" align="end">
                                 <div className="flex items-center justify-between">
-                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                                    <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                         Filters
                                     </p>
                                     {activeFiltersCount > 0 && (
@@ -3093,7 +3103,7 @@ export default function BoardsShow({
 
                                 {/* Assignee */}
                                 <div className="space-y-2">
-                                    <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                                    <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                         Assignee
                                     </p>
                                     <Popover
@@ -3106,7 +3116,7 @@ export default function BoardsShow({
                                         <PopoverTrigger asChild>
                                             <button
                                                 type="button"
-                                                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md border text-xs bg-background hover:bg-muted transition-colors"
+                                                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md border text-xs bg-card hover:bg-muted transition-colors"
                                             >
                                                 <span className="truncate max-w-[160px]">
                                                     {assigneeFilter === 'any'
@@ -3230,7 +3240,7 @@ export default function BoardsShow({
                                 {/* Status / Columns */}
                                 {board.columns.length > 0 && (
                                     <div className="space-y-2">
-                                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                                        <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                             Status
                                         </p>
                                         <div className="flex flex-wrap gap-1.5">
@@ -3269,7 +3279,7 @@ export default function BoardsShow({
                                 {/* Labels */}
                                 {projectLabels.length > 0 && (
                                     <div className="space-y-2">
-                                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                                        <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                             Labels
                                         </p>
                                         <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pr-1">
@@ -3317,7 +3327,7 @@ export default function BoardsShow({
                                 {/* Priority */}
                                 {priorities.length > 0 && (
                                     <div className="space-y-2">
-                                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                                        <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                             Priority
                                         </p>
                                         <div className="flex flex-wrap gap-1.5">
@@ -3353,7 +3363,7 @@ export default function BoardsShow({
                                 {/* Type */}
                                 {itemTypes.length > 0 && (
                                     <div className="space-y-2">
-                                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
+                                        <p className="text-[13px] font-semibold tracking-[0.03em] text-foreground/70">
                                             Type
                                         </p>
                                         <div className="flex flex-wrap gap-1.5">
@@ -3427,7 +3437,7 @@ export default function BoardsShow({
 
                 {currentView === 'kanban' && !laneModel && (
                     <ItemContextMenu {...cardMenu}>
-                        <div className="flex-1 min-h-0 overflow-hidden bg-background">
+                        <div className="flex-1 min-h-0 overflow-hidden bg-card">
                             <div className="flex h-full min-h-0 items-stretch gap-3 overflow-x-auto overflow-y-hidden p-[14px_20px_20px]">
                                 {kanbanColumns.map((column) => (
                                     <BoardColumnComponent

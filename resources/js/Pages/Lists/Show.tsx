@@ -181,12 +181,15 @@ export default function TaskListShow({ workspace, project, taskList, members, ca
         <AppLayout>
             <Head title={`${taskList.name} — ${project.name}`} />
 
-            <div className="flex h-full flex-col">
-                <div className="flex shrink-0 items-center justify-between gap-4 border-b bg-background px-6 py-3">
+            {/* Todoist-like: a white page, one centred column, the checkboxes on the title's left edge */}
+            <div className="flex h-full flex-col bg-card">
+                <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border/70 px-6 py-2.5">
                     <nav className="flex min-w-0 items-center gap-2 text-sm" aria-label="Breadcrumb">
                         <Link href={route('projects.show', [workspace.slug, project.slug])} className="truncate text-muted-foreground hover:text-foreground">
                             {project.name}
                         </Link>
+                        <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
+                        <Link href={route('task-lists.index', [workspace.slug, project.slug])} className="shrink-0 text-muted-foreground hover:text-foreground">Lists</Link>
                         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
                         <span className="truncate font-medium">{taskList.name}</span>
                     </nav>
@@ -224,15 +227,13 @@ export default function TaskListShow({ workspace, project, taskList, members, ca
                 </div>
 
                 <div className="flex-1 overflow-y-auto">
-                    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
-                        <header className="mb-6 px-1.5">
-                            <h1 className="flex items-center gap-2.5 text-2xl font-bold tracking-tight">
-                                <ListChecks className="size-6 text-primary" /> {taskList.name}
-                            </h1>
-                            {taskList.description && <p className="mt-1 text-sm text-muted-foreground">{taskList.description}</p>}
+                    <div className="mx-auto max-w-[800px] px-8 pb-24 pt-10 sm:px-12">
+                        <header className="mb-5">
+                            <h1 className="text-[26px] font-bold leading-tight tracking-tight">{taskList.name}</h1>
+                            {taskList.description && <p className="mt-1.5 text-sm text-muted-foreground">{taskList.description}</p>}
                             {items.length > 0 && (
                                 <div className="mt-4 flex items-center gap-3">
-                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Tasks done">
+                                    <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label="Tasks done">
                                         <div className="h-full rounded-full bg-brand-green transition-[width] duration-500" style={{ width: `${progress}%` }} />
                                     </div>
                                     <span className="shrink-0 text-xs text-muted-foreground">
@@ -243,20 +244,20 @@ export default function TaskListShow({ workspace, project, taskList, members, ca
                             )}
                         </header>
 
-                        <div className="divide-y divide-border/60">
+                        <div className={cn('divide-y divide-border/70', open.length > 0 && 'border-b border-border/70')}>
                             {open.map((item) => (
                                 <TaskRow key={item.id} item={item} members={members} canManage={canManage} handlers={handlers} drag={dragProps(item)} />
                             ))}
                         </div>
 
                         {canManage && (
-                            <div className="mt-1">
+                            <div>
                                 <TaskComposer storeUrl={route('task-lists.items.store', listArgs)} members={members} />
                             </div>
                         )}
 
                         {open.length === 0 && (
-                            <div className="px-1.5 py-10 text-center">
+                            <div className="py-12 text-center">
                                 <ListChecks className="mx-auto mb-3 size-10 text-muted-foreground/30" />
                                 <p className="text-sm font-medium">{completed.length ? 'All done 🎉' : 'No tasks yet'}</p>
                                 <p className="mt-1 text-xs text-muted-foreground">
@@ -271,13 +272,13 @@ export default function TaskListShow({ workspace, project, taskList, members, ca
                                     type="button"
                                     onClick={() => setShowCompleted((v) => !v)}
                                     aria-expanded={showCompleted}
-                                    className="flex w-full items-center gap-1.5 border-b px-1.5 pb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground hover:text-foreground"
+                                    className="flex w-full items-center gap-1.5 border-b border-border/70 pb-2 text-left text-sm font-bold"
                                 >
-                                    {showCompleted ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-                                    Completed · {completed.length}
+                                    {showCompleted ? <ChevronDown className="size-4 text-muted-foreground" /> : <ChevronRight className="size-4 text-muted-foreground" />}
+                                    Completed <span className="font-normal text-muted-foreground">· {completed.length}</span>
                                 </button>
                                 {showCompleted && (
-                                    <div className="divide-y divide-border/60">
+                                    <div className="divide-y divide-border/70 border-b border-border/70">
                                         {completed.map((item) => (
                                             <TaskRow key={item.id} item={item} members={members} canManage={canManage} handlers={handlers} />
                                         ))}

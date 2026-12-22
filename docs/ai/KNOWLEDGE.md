@@ -1742,6 +1742,26 @@ some clients (ChatGPT connectors) ignore `nextCursor`, so a tool on page 2 would
 
 _(Add as discovered — e.g. flaky tests, N+1 hotspots, third-party quirks.)_
 
+- **Document page: never `scrollIntoView()` something inside the document's scroll area while it
+  scrolls.** The contents list is sticky *inside* that area; `scrollIntoView()` on one of its
+  entries starts a second smooth scroll on the same container and cancels the jump under way.
+  Scroll the list's own box (`[data-toc-scroll]`) by `scrollTop`.
+- **PDF export window: fonts must be inlined.** The window is filled with `document.write()`; a
+  `@font-face` with a URL there stays "loading" for good in Chrome, so `document.fonts.ready` never
+  resolves (the print step waited on it and never ran). `exportFontFaces()` inlines the loaded Inter
+  subsets as data URLs, and the print script waits at most 2 s.
+- **`prose` does nothing here.** `@tailwindcss/typography` is not installed, so
+  `className="prose prose-sm"` on saved HTML leaves it unstyled (Tailwind's reset even removes list
+  bullets and table lines). To show rich text without an editor use `COMMENT_BODY`
+  (`components/item/ItemDetail.tsx`) or `rich-html`.
+- **Sidebar: a bare `group-hover:` matches the whole sidebar.** shadcn's `Sidebar` root carries the
+  unnamed `group` class, so `opacity-0 group-hover:opacity-100` on anything inside shows it as soon
+  as the pointer is anywhere over the sidebar — every row's ⋯ / + at once. Rows use the named
+  `group/row` (`components/sidebar/rows.tsx`) and `group-hover/row:`; the pin uses `group/pin`.
+- **Sidebar e2e contracts:** in a `[data-page-row]` the **first button is the expand / collapse
+  toggle** (`page-move.spec.ts` `expand()`), so row actions come after it; a pinned row's link text
+  ends with the item's name (its icon is inside the link); group headers are buttons named exactly
+  `Boards`, `Pages`, … (the chevron is `aria-hidden`).
 - Lexical/Tiptap/Editor.js all store content as JSON in a `content` column. When adding a
   feature that reads page content, check which editor produced it before parsing.
 - **Scrum boards hide everything outside the active sprint.** If a Scrum board "looks

@@ -7,7 +7,7 @@ export const CAPTURE_SHORTCUT = 'c';
 export const CAPTURE_TYPES: { value: CaptureType; label: string; noun: string }[] = [
     { value: 'issue', label: 'Board card', noun: 'issue' },
     { value: 'task', label: 'Task', noun: 'task' },
-    { value: 'page', label: 'Doc', noun: 'doc' },
+    { value: 'page', label: 'Page', noun: 'page' },
     { value: 'bookmark', label: 'Bookmark', noun: 'bookmark' },
     { value: 'snippet', label: 'Snippet', noun: 'snippet' },
 ];
