@@ -221,6 +221,9 @@ require __DIR__.'/booking.php';
 // Native sign-in for the desktop / mobile apps (v1.49.0, BRAI-355): consent page + webview session
 require __DIR__.'/app-auth.php';
 
+// Tools (v1.56.0): user-level helpers under /tools, and the public side of one-time secret links (/s/1-…)
+require __DIR__.'/tools.php';
+
 // Workspace invitation (guest can view; auth user with matching email can accept)
 Route::get('/invite/{token}', [InvitationController::class, 'show'])->name('invitations.show');
 

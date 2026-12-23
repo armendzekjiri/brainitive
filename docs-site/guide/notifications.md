@@ -65,6 +65,7 @@ three switches: **In-app**, **Push** and **Email**.
 | **Reviews & approvals** | Review requests, reviewer decisions, client approvals or change requests | In-app, Push, Email |
 | **Feedback portal** | New ideas waiting for moderation | In-app |
 | **Bookings** | New, rescheduled and cancelled bookings, and calendars that couldn't be checked | In-app, Push, Email |
+| **Tools** | A [one-time secret link](./tools) you created was opened, if you asked to be told | In-app, Push, Email |
 
 Every email from Brainitive has a **Manage notifications** link at the bottom that brings you straight here.
 

@@ -2124,7 +2124,7 @@ export interface WebhookDelivery {
 
 // ── Customisable sidebar (BRAI-106) ─────────────────────────────────────────
 /** Top-level sidebar entries a user may hide (Home and Inbox are always shown). */
-export type SidebarNavKey = 'my_work' | 'captures' | 'timesheet' | 'billing' | 'insights' | 'calendar' | 'booking_pages' | 'bookmarks' | 'snippets' | 'documents' | 'contracts' | 'dashboard' | 'filters';
+export type SidebarNavKey = 'my_work' | 'captures' | 'timesheet' | 'billing' | 'insights' | 'calendar' | 'booking_pages' | 'bookmarks' | 'snippets' | 'documents' | 'contracts' | 'dashboard' | 'filters' | 'tools';
 /** Project groups in the sidebar; health / workload / releases are single rows (BRAI-286). */
 export type SidebarGroupKey = 'health' | 'workload' | 'releases' | 'boards' | 'lists' | 'plans' | 'helpdesks' | 'lead_forms' | 'pages' | 'whiteboards' | 'folders';
 /** What can be pinned; "page" covers pages, whiteboards and folders. */
@@ -3776,4 +3776,42 @@ export interface ApiKeySummary {
     last_used_at: string | null;
     expires_at: string | null;
     created_at: string | null;
+}
+
+// ── Tools (v1.56.0): one-time secret links ────────────────────────────────────
+
+/** ToolSecret::state(): what "My links" shows for a link. */
+export type ToolSecretState = 'waiting' | 'opened' | 'used_up' | 'expired' | 'wrong_passphrase' | 'deleted';
+
+/** One of the signed-in person's secret links (ToolSecrets::present): settings and state, never content or key. */
+export interface ToolSecretLink {
+    uuid: string;
+    /** A plain name the creator gave it; not encrypted. */
+    label: string | null;
+    state: ToolSecretState;
+    opens_count: number;
+    max_opens: number;
+    has_file: boolean;
+    has_passphrase: boolean;
+    /** The one address it is for, while it can still be opened. */
+    recipient: string | null;
+    notify_on_open: boolean;
+    created_at: string | null;
+    expires_at: string | null;
+    last_opened_at: string | null;
+    ended_at: string | null;
+    can_delete: boolean;
+}
+
+/** What the recipient's page knows before the reveal (ToolSecrets::describe). */
+export interface ToolSecretOpenInfo {
+    needs_passphrase: boolean;
+    needs_code: boolean;
+    /** base64url, public: salt of the key derivation */
+    salt: string;
+    /** PBKDF2 rounds, only with a passphrase */
+    iterations: number | null;
+    opens_left: number;
+    max_opens: number;
+    expires_at: string | null;
 }

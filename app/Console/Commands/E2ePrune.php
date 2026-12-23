@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use App\Support\Documents\Documents;
+use App\Support\Tools\ToolSecrets;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -56,6 +57,7 @@ class E2ePrune extends Command
         }
 
         $workspaces = DB::table('workspaces')->whereIn('owner_id', $ids)->pluck('id');
+        $secretFiles = ToolSecrets::filesOf($ids); // one-time secrets (Tools): their rows cascade too
 
         DB::transaction(function () use ($ids) {
             DB::table('sessions')->whereIn('user_id', $ids)->delete();
@@ -66,6 +68,7 @@ class E2ePrune extends Command
 
         // the rows went by cascade, without model events: the document files of those workspaces go here
         Documents::forgetWorkspaces($workspaces);
+        ToolSecrets::forgetFiles($secretFiles);
 
         $this->info("Removed {$ids->count()} e2e test users and their data.");
 

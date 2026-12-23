@@ -25,6 +25,7 @@ use App\Models\ProjectTemplate;
 use App\Models\Release;
 use App\Models\SavedFilter;
 use App\Models\SnippetCollection;
+use App\Models\ToolSecret;
 use App\Models\User;
 use App\Models\WorkloadAllocation;
 use App\Models\Workspace;
@@ -51,6 +52,7 @@ use App\Policies\ProjectTemplatePolicy;
 use App\Policies\ReleasePolicy;
 use App\Policies\SavedFilterPolicy;
 use App\Policies\SnippetPolicy;
+use App\Policies\ToolSecretPolicy;
 use App\Policies\WorkloadPolicy;
 use App\Policies\WorkspacePolicy;
 use App\Support\Admin\InstanceMailConfig;
@@ -204,6 +206,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(SavedFilter::class, SavedFilterPolicy::class); // filters (v1.56.0)
         Gate::policy(ContractCollection::class, ContractCollectionPolicy::class); // contracts (v1.56.0)
         Gate::policy(Contract::class, ContractPolicy::class);
+        Gate::policy(ToolSecret::class, ToolSecretPolicy::class); // Tools → one-time secret (v1.56.0)
         // client billing (v1.38.0): workspace admins only
         Gate::define('manageBilling', [BillingPolicy::class, 'manageBilling']);
 

@@ -11,6 +11,7 @@ use App\Support\Boards\WorkflowRules;
 use App\Support\Contracts\Contracts;
 use App\Support\Documents\Documents;
 use App\Support\Entitlements\WorkspaceMembershipChanged;
+use App\Support\Tools\ToolSecrets;
 use App\Support\Webhooks\WebhookDispatcher;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Query\Builder;
@@ -88,6 +89,8 @@ class UserDeletion
 
         // workspaces that go with the account (the database deletes their rows): their document files must go too
         $owned = DB::table('workspaces')->where('owner_id', $user->id)->pluck('id');
+        // one-time secrets (Tools, v1.56.0): the rows go with the account by cascade, their encrypted files must go too
+        $secretFiles = ToolSecrets::filesOf([$user->id]);
 
         DB::transaction(function () use ($user) {
             // documents (v1.56.0): their collections and inbox go to each workspace's owner, like the content below
@@ -120,6 +123,7 @@ class UserDeletion
         });
 
         Documents::forgetWorkspaces($owned);
+        ToolSecrets::forgetFiles($secretFiles);
 
         Workspace::whereIn('id', $leaves)->get()->each(fn (Workspace $workspace) => WorkspaceMembershipChanged::dispatch($workspace));
 

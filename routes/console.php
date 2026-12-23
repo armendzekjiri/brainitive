@@ -139,3 +139,7 @@ Schedule::command('brainitive:check-update')->dailyAt('05:05')->withoutOverlappi
 // Contracts (v1.56.0): move auto-renewing contracts to their next term and send the reminders. Hourly, because
 // "the day" and "from 08:00" are each person's own; a contract and a reminder are handled once per term.
 Schedule::command('app:process-contracts')->hourlyAt(10)->withoutOverlapping();
+
+// Tools → one-time secret (v1.56.0): delete the payload of expired secrets, status lines 30 days after they ended,
+// and files no row points to (rows that went by database cascade).
+Schedule::command('tools:prune-secrets')->everyFiveMinutes()->withoutOverlapping();

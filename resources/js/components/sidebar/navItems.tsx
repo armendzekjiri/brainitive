@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Bell, Bookmark, CalendarClock, CalendarDays, ChartColumn, Clock, Code2, FileSignature, Home, LayoutDashboard, Lightbulb, ListFilter, ListTodo, ReceiptText, ScanText, type LucideIcon } from 'lucide-react';
+import { Bell, Bookmark, CalendarClock, CalendarDays, ChartColumn, Clock, Code2, FileSignature, Home, LayoutDashboard, Lightbulb, ListFilter, ListTodo, ReceiptText, ScanText, Wrench, type LucideIcon } from 'lucide-react';
 import type { PageProps, SidebarNavKey } from '@/types';
 
 /**
@@ -182,6 +182,17 @@ export function useSidebarNavItems(): SidebarNavItem[] {
             hideable: true,
             hint: 'Subscriptions and contracts, costs and renewal dates',
             palette: { id: 'nav-contracts', label: 'Go to Contracts', description: 'Subscriptions and contracts, costs and renewal dates', keywords: 'subscription contract renewal cancel notice domain hosting insurance cost reminder', color: '#7C3AED' },
+        },
+        // Tools (v1.56.0): helpers of the signed-in person; no workspace needed
+        route().has('tools.index') && {
+            key: 'tools',
+            label: 'Tools',
+            icon: Wrench,
+            href: route('tools.index'),
+            active: current === 'tools.index' || current === 'tools.secrets.index',
+            hideable: true,
+            hint: 'Small helpers, like one-time secret links',
+            palette: { id: 'nav-tools', label: 'Go to Tools', description: 'Small helpers, like one-time secret links', keywords: 'secret password one-time link share send generator utilities', color: '#7C3AED' },
         },
     ];
 

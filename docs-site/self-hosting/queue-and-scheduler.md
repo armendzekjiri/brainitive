@@ -125,6 +125,7 @@ php artisan schedule:list
 | `app:send-task-digest` | every 5 minutes | The morning summary of tasks due today or overdue (from 08:00 in each user's time zone) |
 | `app:run-due-date-automations` | every 5 minutes | Runs "Due date passed" automation rules |
 | `search:ensure` | every 5 minutes | Queues a search index build when this version of the index was never built |
+| `tools:prune-secrets` | every 5 minutes | Deletes expired [one-time secrets](../guide/tools), their status lines after 30 days, and leftover files |
 | `app:send-booking-reminders` | every 15 minutes | Emails booking guests a reminder about a day before |
 | `app:create-recurring-issues` | every 15 minutes | Creates the issues of recurring issue templates that are due |
 | `github-stars` | hourly | Refreshes the star count on "Star on GitHub" buttons (turn off with `GITHUB_STARS=false`) |
