@@ -4,6 +4,7 @@ namespace Tests\Feature\Notifications;
 
 use App\Models\ClientPortal;
 use App\Models\Comment;
+use App\Models\Contract;
 use App\Models\FeedbackPortal;
 use App\Models\Helpdesk;
 use App\Models\LeadForm;
@@ -20,6 +21,7 @@ use App\Notifications\CatalogNotification;
 use App\Notifications\Channels\MobilePushChannel;
 use App\Notifications\ClientCommentedNotification;
 use App\Notifications\ClientDecisionNotification;
+use App\Notifications\ContractReminderNotification;
 use App\Notifications\FeedbackSubmittedNotification;
 use App\Notifications\GithubSyncFailedNotification;
 use App\Notifications\InvitationAcceptedNotification;
@@ -113,6 +115,7 @@ class CatalogNotificationContractTest extends TestCase
             new ReviewRequestedNotification($review, $this->editor), // BRAI-80
             new ReviewDecidedNotification($review, 'changes_requested', 'Shorter please', $this->viewer),
             new ReviewCommentedNotification($review, $pageComment, $this->viewer),
+            new ContractReminderNotification(Contract::factory()->create(['workspace_id' => $this->workspace->id, 'created_by' => $this->editor->id, 'name' => 'Hosting [x](y)']), $this->workspace, 'renews on 14 Jan 2027.', 'Hetzner · 12.00 EUR monthly'), // contracts (v1.56.0)
         ];
     }
 

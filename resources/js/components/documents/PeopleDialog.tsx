@@ -6,20 +6,23 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { DocumentCollectionPerson, DocumentCollectionSummary } from '@/types';
+import { type CollectionKind, DOCUMENT_COLLECTIONS } from './shared';
 
 interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     workspace: { slug: string; name: string };
-    collection: DocumentCollectionSummary;
+    collection: Pick<DocumentCollectionSummary, 'uuid' | 'name' | 'visibility' | 'creator'>;
     people: DocumentCollectionPerson[];
     members: { id: number; name: string; email: string }[];
+    /** Whose collection this is (routes and words); documents unless said otherwise. */
+    kind?: CollectionKind;
 }
 
 const OPTIONS = { preserveScroll: true, preserveState: true, onError: () => toast.error('That did not work. Try again.') } as const;
 
 /** Who is invited to a collection, and with which role (for the people who manage it). */
-export function PeopleDialog({ open, onOpenChange, workspace, collection, people, members }: Props) {
+export function PeopleDialog({ open, onOpenChange, workspace, collection, people, members, kind = DOCUMENT_COLLECTIONS }: Props) {
     const [userId, setUserId] = useState('');
     const [role, setRole] = useState<'viewer' | 'editor'>('viewer');
     const invited = new Set(people.map((p) => p.id));
@@ -27,7 +30,7 @@ export function PeopleDialog({ open, onOpenChange, workspace, collection, people
 
     const invite = () => {
         if (!userId) return;
-        router.post(route('documents.collections.people.store', [workspace.slug, collection.uuid]), { user_id: Number(userId), role }, { ...OPTIONS, onSuccess: () => setUserId('') });
+        router.post(route(kind.routes.invite, [workspace.slug, collection.uuid]), { user_id: Number(userId), role }, { ...OPTIONS, onSuccess: () => setUserId('') });
     };
 
     return (
@@ -37,7 +40,7 @@ export function PeopleDialog({ open, onOpenChange, workspace, collection, people
                     <DialogTitle>People in “{collection.name}”</DialogTitle>
                     <DialogDescription>
                         {collection.visibility === 'workspace'
-                            ? `Everyone in ${workspace.name} can already read this collection. Invite someone as editor to let them add documents.`
+                            ? `Everyone in ${workspace.name} can already read this collection. Invite someone as editor to let them add ${kind.things}.`
                             : 'Only you, the people below and workspace admins can open this collection.'}
                     </DialogDescription>
                 </DialogHeader>
@@ -77,7 +80,7 @@ export function PeopleDialog({ open, onOpenChange, workspace, collection, people
                             <span className="flex shrink-0 items-center gap-1">
                                 <Select
                                     value={person.role}
-                                    onValueChange={(value) => router.put(route('documents.collections.people.update', [workspace.slug, collection.uuid, person.id]), { role: value }, OPTIONS)}
+                                    onValueChange={(value) => router.put(route(kind.routes.role, [workspace.slug, collection.uuid, person.id]), { role: value }, OPTIONS)}
                                 >
                                     <SelectTrigger aria-label={`Role of ${person.name}`} className="h-8 w-28"><SelectValue /></SelectTrigger>
                                     <SelectContent>
@@ -87,7 +90,7 @@ export function PeopleDialog({ open, onOpenChange, workspace, collection, people
                                 </Select>
                                 <Button
                                     type="button" variant="ghost" size="icon" className="size-8 text-muted-foreground" aria-label={`Remove ${person.name}`}
-                                    onClick={() => router.delete(route('documents.collections.people.destroy', [workspace.slug, collection.uuid, person.id]), OPTIONS)}
+                                    onClick={() => router.delete(route(kind.routes.remove, [workspace.slug, collection.uuid, person.id]), OPTIONS)}
                                 >
                                     <X className="size-4" />
                                 </Button>

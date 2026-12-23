@@ -8,6 +8,7 @@ use App\Models\InstanceAdmin;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Boards\WorkflowRules;
+use App\Support\Contracts\Contracts;
 use App\Support\Documents\Documents;
 use App\Support\Entitlements\WorkspaceMembershipChanged;
 use App\Support\Webhooks\WebhookDispatcher;
@@ -92,6 +93,9 @@ class UserDeletion
             // documents (v1.56.0): their collections and inbox go to each workspace's owner, like the content below
             Workspace::whereIn('id', DB::table('workspace_user')->where('user_id', $user->id)->select('workspace_id'))
                 ->get()->each(fn (Workspace $workspace) => Documents::handOver($workspace, (int) $user->id));
+            // contracts (v1.56.0): the same for their collections and personal contracts
+            Workspace::whereIn('id', DB::table('workspace_user')->where('user_id', $user->id)->select('workspace_id'))
+                ->get()->each(fn (Workspace $workspace) => Contracts::handOver($workspace, (int) $user->id));
 
             foreach (static::ownedContent($user) as $table => $query) {
                 $query->get(['t.id', 'w.owner_id'])

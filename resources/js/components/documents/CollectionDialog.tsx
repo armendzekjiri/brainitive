@@ -8,18 +8,20 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 import type { DocumentCollectionSummary, DocumentCollectionVisibility } from '@/types';
-import { ColorSwatches, DOCUMENT_COLORS, toastFlash } from './shared';
+import { type CollectionKind, ColorSwatches, DOCUMENT_COLLECTIONS, DOCUMENT_COLORS, toastFlash } from './shared';
 
 interface Props {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     workspace: { slug: string; name: string };
     /** Edit this one; without it a new collection is created. */
-    collection?: DocumentCollectionSummary | null;
+    collection?: Pick<DocumentCollectionSummary, 'uuid' | 'name' | 'description' | 'color' | 'visibility'> | null;
+    /** Whose collections these are (routes and words); documents unless said otherwise. */
+    kind?: CollectionKind;
 }
 
-/** Create or edit a collection of documents: its name, colour and who sees it. */
-export function CollectionDialog({ open, onOpenChange, workspace, collection }: Props) {
+/** Create or edit a collection (of documents, or of what `kind` says): its name, colour and who sees it. */
+export function CollectionDialog({ open, onOpenChange, workspace, collection, kind = DOCUMENT_COLLECTIONS }: Props) {
     const form = useForm<{ name: string; description: string; color: string; visibility: DocumentCollectionVisibility }>({
         name: '', description: '', color: DOCUMENT_COLORS[0], visibility: 'private',
     });
@@ -41,15 +43,15 @@ export function CollectionDialog({ open, onOpenChange, workspace, collection }: 
         e.preventDefault();
         const options = { preserveScroll: true, onSuccess: (page: unknown) => { toastFlash(page); onOpenChange(false); } };
         if (collection) {
-            form.put(route('documents.collections.update', [workspace.slug, collection.uuid]), options);
+            form.put(route(kind.routes.update, [workspace.slug, collection.uuid]), options);
         } else {
-            form.post(route('documents.collections.store', workspace.slug), options);
+            form.post(route(kind.routes.store, workspace.slug), options);
         }
     };
 
     const choices: { value: DocumentCollectionVisibility; title: string; text: string; Icon: typeof Lock }[] = [
         { value: 'private', title: 'Private', text: 'Only you and the people you invite. Workspace admins can also open it.', Icon: Lock },
-        { value: 'workspace', title: `Everyone in ${workspace.name}`, text: 'Every member can read it; editors can add documents.', Icon: Users },
+        { value: 'workspace', title: `Everyone in ${workspace.name}`, text: `Every member can read it; editors can add ${kind.things}.`, Icon: Users },
     ];
 
     return (
@@ -58,12 +60,12 @@ export function CollectionDialog({ open, onOpenChange, workspace, collection }: 
                 <form onSubmit={submit} className="space-y-5">
                     <DialogHeader>
                         <DialogTitle>{collection ? 'Edit collection' : 'New collection'}</DialogTitle>
-                        <DialogDescription>A collection holds documents that belong together and decides who can see them.</DialogDescription>
+                        <DialogDescription>A collection holds {kind.things} that belong together and decides who can see them.</DialogDescription>
                     </DialogHeader>
 
                     <div className="space-y-1.5">
                         <Label htmlFor="collection-name">Name</Label>
-                        <Input id="collection-name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} placeholder="Invoices 2026" maxLength={120} autoFocus required />
+                        <Input id="collection-name" value={form.data.name} onChange={(e) => form.setData('name', e.target.value)} placeholder={kind.example} maxLength={120} autoFocus required />
                         {form.errors.name && <p className="text-sm text-destructive">{form.errors.name}</p>}
                     </div>
 

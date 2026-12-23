@@ -136,3 +136,6 @@ Schedule::command('files:prune-temp')->dailyAt('02:40')->withoutOverlapping();
 // BRAI-433: is a newer Brainitive release out? Instance admins see it in the admin console (and a dismissible
 // strip). Self-hosted only (BRAINITIVE_UPDATE_CHECK, off on Brainitive Cloud); pages only read the stored result.
 Schedule::command('brainitive:check-update')->dailyAt('05:05')->withoutOverlapping();
+// Contracts (v1.56.0): move auto-renewing contracts to their next term and send the reminders. Hourly, because
+// "the day" and "from 08:00" are each person's own; a contract and a reminder are handled once per term.
+Schedule::command('app:process-contracts')->hourlyAt(10)->withoutOverlapping();

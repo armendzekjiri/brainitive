@@ -9,6 +9,8 @@ use App\Models\BookingPage;
 use App\Models\Bookmark;
 use App\Models\Capture;
 use App\Models\ClientPortal;
+use App\Models\Contract;
+use App\Models\ContractCollection;
 use App\Models\Document;
 use App\Models\DocumentCollection;
 use App\Models\InstanceSettings;
@@ -34,6 +36,8 @@ use App\Policies\BookingPagePolicy;
 use App\Policies\BookmarkPolicy;
 use App\Policies\CapturePolicy;
 use App\Policies\ClientPortalPolicy;
+use App\Policies\ContractCollectionPolicy;
+use App\Policies\ContractPolicy;
 use App\Policies\DocumentCollectionPolicy;
 use App\Policies\DocumentPolicy;
 use App\Policies\ItemPolicy;
@@ -198,6 +202,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(DocumentCollection::class, DocumentCollectionPolicy::class); // documents (v1.56.0)
         Gate::policy(Document::class, DocumentPolicy::class);
         Gate::policy(SavedFilter::class, SavedFilterPolicy::class); // filters (v1.56.0)
+        Gate::policy(ContractCollection::class, ContractCollectionPolicy::class); // contracts (v1.56.0)
+        Gate::policy(Contract::class, ContractPolicy::class);
         // client billing (v1.38.0): workspace admins only
         Gate::define('manageBilling', [BillingPolicy::class, 'manageBilling']);
 

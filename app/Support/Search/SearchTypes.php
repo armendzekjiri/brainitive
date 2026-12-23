@@ -31,6 +31,9 @@ final class SearchTypes
     /** A document of the paperless archive (v1.56.0). */
     public const DOCUMENT = 'document';
 
+    /** A contract or subscription (v1.56.0). */
+    public const CONTRACT = 'contract';
+
     public const ATTACHMENT = 'attachment';
 
     public const TICKET_ATTACHMENT = 'ticket_attachment';
@@ -40,7 +43,7 @@ final class SearchTypes
      * never return them: nothing there can open a document yet, and what was read from someone's private scans
      * must not reach an AI assistant as a side effect of a new module.
      */
-    public const WEB_ONLY = [self::DOCUMENT];
+    public const WEB_ONLY = [self::DOCUMENT, self::CONTRACT];
 
     /** Content of a project: visible to people who can open the project. */
     public const PROJECT_TYPES = [self::ITEM, self::COMMENT, self::PAGE, self::TICKET, self::PLAN, self::TASK, self::ATTACHMENT, self::TICKET_ATTACHMENT];
@@ -57,6 +60,7 @@ final class SearchTypes
         'bookmarks' => ['Bookmarks', [self::BOOKMARK]],
         'captures' => ['Captures', [self::CAPTURE]],
         'documents' => ['Documents', [self::DOCUMENT]],
+        'contracts' => ['Contracts', [self::CONTRACT]],
         'files' => ['Files', [self::ATTACHMENT, self::TICKET_ATTACHMENT]],
     ];
 

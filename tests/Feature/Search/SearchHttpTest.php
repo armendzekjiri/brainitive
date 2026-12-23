@@ -45,7 +45,7 @@ class SearchHttpTest extends SearchTestCase
                 ->where('search.results.0.url', route('boards.show', [$this->workspace->slug, $this->project->slug, $this->board->slug]).'#item-'.$item->id)
                 ->where('options.projects.0.id', $this->project->id)
                 ->has('options.people')
-                ->has('groups', 11));
+                ->has('groups', 12));
 
         // no query: tips, no search
         $this->actingAs($this->editor)->get(route('search'))->assertOk()

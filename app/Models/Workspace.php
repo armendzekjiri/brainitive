@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Contracts\Contracts;
 use App\Support\Documents\Documents;
 use App\Support\Entitlements\LimitGate;
 use App\Support\Entitlements\LimitReached;
@@ -201,6 +202,17 @@ class Workspace extends Model
         return $this->hasMany(DocumentTag::class)->orderBy('name');
     }
 
+    /** Contracts (v1.56.0): contracts and subscriptions, and the collections they are sorted into. */
+    public function contractCollections(): HasMany
+    {
+        return $this->hasMany(ContractCollection::class)->orderBy('position')->orderBy('name');
+    }
+
+    public function contracts(): HasMany
+    {
+        return $this->hasMany(Contract::class);
+    }
+
     /**
      * Get all snippet collections in this workspace.
      */
@@ -260,6 +272,8 @@ class Workspace extends Model
             $this->users()->detach($user->id);
             // documents (v1.56.0): what only they could open goes to the workspace owner
             Documents::handOver($this, (int) $user->id);
+            // contracts (v1.56.0): the same for their collections and personal contracts
+            Contracts::handOver($this, (int) $user->id);
         });
         WorkspaceMembershipChanged::dispatch($this);
     }

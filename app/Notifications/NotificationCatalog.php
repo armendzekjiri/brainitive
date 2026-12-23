@@ -91,6 +91,7 @@ final class NotificationCatalog
         'review_decided' => 'reviews', // BRAI-80: a reviewer approved / requested changes (to the author)
         'review_commented' => 'reviews', // BRAI-80: an inline review comment or reply on your page / thread
         'github_sync_failed' => 'workspace', // BRAI-61: the GitHub connection lost access (project admins)
+        'contract_reminder' => 'reminders', // v1.56.0 (contracts): a contract renews or ends soon, to the person who added it
     ];
 
     public static function category(string $type): string
