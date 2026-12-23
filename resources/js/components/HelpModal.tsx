@@ -134,11 +134,13 @@ const WELCOME_FEATURES = [
 const CHANGELOG = [
     {
         version: 'v1.56.1',
-        title: 'The Docker image builds again',
+        title: 'Security updates, and the Docker image builds again',
         tag: 'Fix',
         date: '2026-12-23',
         items: [
+            'Security updates for the packages Brainitive is built on (Laravel, Symfony, Guzzle, Vite, ws, DOMPurify and others). Nothing changes in how the app works.',
             'Self-hosting with Docker: the image for v1.56.0 could not be built (a new version of the PHP Redis extension does not build in our base image), so the newest image was still v1.55.1. This release publishes the image with everything from v1.56.0.',
+            'Behind a login of the web server (basic auth in a reverse proxy): after restarting the browser the app said “You’re offline” instead of letting the browser ask for the login. The browser asks again now.',
         ],
     },
     {
