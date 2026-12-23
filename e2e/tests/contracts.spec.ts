@@ -182,7 +182,7 @@ test.describe('contracts', () => {
             await expect(dialog.getByLabel('Notice period in days')).toHaveCount(0);
             // switching the reminder on offers a series: 3 months before, 5 of them, every 3 days
             await dialog.getByLabel(/Remind me before the warranty ends/).check();
-            await expect(dialog.getByLabel('First reminder')).toHaveValue('3');
+            await expect(dialog.getByLabel('First reminder', { exact: true })).toHaveValue('3');
             await expect(dialog.getByRole('combobox', { name: 'Unit of the first reminder' })).toHaveText('months before');
             await expect(dialog.getByLabel('How many reminders')).toHaveValue('5');
             await expect(dialog.getByLabel('Every … days')).toHaveValue('3');
@@ -211,7 +211,7 @@ test.describe('contracts', () => {
         await expect(edit.getByLabel('Product')).toHaveValue(name);
         await edit.getByLabel('Warranty until').fill(dayFromNow(20));
         // the first reminder a week before: still ahead, so nothing is due while this test runs
-        await edit.getByLabel('First reminder').fill('1');
+        await edit.getByLabel('First reminder', { exact: true }).fill('1');
         await choose(page, edit, 'Unit of the first reminder', 'weeks before');
         await saved(page, () => edit.getByRole('button', { name: 'Save', exact: true }).click());
         await expect(edit).toBeHidden();
@@ -222,11 +222,12 @@ test.describe('contracts', () => {
         // the reminders of this term are running: they are stopped, and switched on again
         await row(page, name).getByRole('button', { name: new RegExp(name) }).first().click();
         const reminders = edit.getByRole('status', { name: 'Reminders of this term' });
-        await expect(reminders).toContainText(/Reminders: 5 reminders, next on /);
+        // 5 were asked for, a week before, every 3 days: three of them fit before the warranty ends
+        await expect(reminders).toContainText(/Reminders: 3 reminders, next on /);
         await saved(page, () => reminders.getByRole('button', { name: 'Stop reminding me', exact: true }).click());
         await expect(reminders).toContainText('Stopped for this term');
         await saved(page, () => reminders.getByRole('button', { name: 'Remind me again', exact: true }).click());
-        await expect(reminders).toContainText(/5 reminders, next on /);
+        await expect(reminders).toContainText(/3 reminders, next on /);
         await expect(reminders.getByRole('button', { name: 'Stop reminding me', exact: true })).toBeVisible();
     });
 

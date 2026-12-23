@@ -14,7 +14,14 @@ import type { DashboardListItem, DashboardPayload } from '@/types';
 
 /** Our own addresses go through Inertia; anything else is a plain link in a new tab. */
 function Anchor({ href, className, children }: { href: string; className?: string; children: React.ReactNode }) {
-    return href.startsWith('/') || href.startsWith(window.location.origin)
+    // by origin, not by prefix: https://our-host.example.evil is not ours
+    let own = href.startsWith('/') && !href.startsWith('//');
+    try {
+        own = own || new URL(href, window.location.origin).origin === window.location.origin;
+    } catch {
+        own = false;
+    }
+    return own
         ? <Link href={href} className={className}>{children}</Link>
         : <a href={href} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>;
 }
@@ -67,7 +74,8 @@ const amount = (value: number) => (Number.isInteger(value) ? value.toLocaleStrin
 
 /** Counts as a chart: ranked bars (the default), columns, or a doughnut with its legend. */
 function Bars({ payload, fill }: { payload: BarsPayload; fill: boolean }) {
-    const [root, colors] = useVizColors();
+    const [root, colors] = useVizColors<HTMLDivElement>();
+    const [list] = useVizColors<HTMLUListElement>();
     const chart = payload.chart ?? 'bars';
 
     if (payload.total === 0 && !payload.headline) {
@@ -81,7 +89,7 @@ function Bars({ payload, fill }: { payload: BarsPayload; fill: boolean }) {
                 <DoughnutChart parts={parts} total={payload.total} unit={payload.unit} colors={colors} label={`${payload.total} ${payload.unit ?? ''}: ${parts.map((part) => `${part.label} ${part.value}`).join(', ')}`} />
                 {/* the same numbers as text: a doughnut is never read by colour alone */}
                 <ul className="min-w-[9rem] flex-1 space-y-0.5" aria-label="Counts">
-                    {parts.map((part) => {
+                    {parts.map((part, index) => {
                         const row = (
                             <>
                                 <span className="size-2.5 shrink-0 rounded-sm" style={{ background: part.paint }} aria-hidden="true" />
@@ -90,7 +98,7 @@ function Bars({ payload, fill }: { payload: BarsPayload; fill: boolean }) {
                             </>
                         );
                         return (
-                            <li key={part.label}>
+                            <li key={`${part.label}-${index}`}>
                                 {part.url
                                     ? <Anchor href={part.url} className="-mx-2 flex items-center gap-2 rounded-md px-2 py-1 transition-colors hover:bg-muted/60">{row}</Anchor>
                                     : <div className="flex items-center gap-2 py-1">{row}</div>}
@@ -111,6 +119,10 @@ function Bars({ payload, fill }: { payload: BarsPayload; fill: boolean }) {
                 <div className={cn('relative mt-2', fill ? 'min-h-[7rem] flex-1' : 'h-40')}>
                     <ColumnChart parts={payload.bars} unit={payload.unit} colors={colors} semantic={payload.semantic} label={payload.bars.map((bar) => `${bar.label} ${amount(bar.value)}`).join(', ')} />
                 </div>
+                {/* the same numbers as text, for people who do not see the chart */}
+                <ul className="sr-only" aria-label="Values">
+                    {payload.bars.map((bar, index) => <li key={`${bar.label}-${index}`}>{bar.label}: {amount(bar.value)} {payload.unit}</li>)}
+                </ul>
                 <More more={payload.more} />
             </div>
         );
@@ -118,8 +130,8 @@ function Bars({ payload, fill }: { payload: BarsPayload; fill: boolean }) {
 
     const max = Math.max(1, ...payload.bars.map((bar) => bar.value));
     return (
-        <ul ref={root as unknown as React.RefObject<HTMLUListElement>} className="viz-root space-y-1.5" aria-label="Counts">
-            {payload.bars.map((bar) => {
+        <ul ref={list} className="viz-root space-y-1.5" aria-label="Counts">
+            {payload.bars.map((bar, index) => {
                 const row = (
                     <>
                         <span className="w-28 shrink-0 truncate text-[13px] text-foreground/90">{bar.label}</span>
@@ -131,7 +143,7 @@ function Bars({ payload, fill }: { payload: BarsPayload; fill: boolean }) {
                     </>
                 );
                 return (
-                    <li key={bar.label}>
+                    <li key={`${bar.label}-${index}`}>
                         {bar.url
                             ? <Anchor href={bar.url} className="-mx-2 flex items-center gap-3 rounded-md px-2 py-1 transition-colors hover:bg-muted/60">{row}</Anchor>
                             : <div className="flex items-center gap-3 py-1">{row}</div>}
@@ -143,9 +155,9 @@ function Bars({ payload, fill }: { payload: BarsPayload; fill: boolean }) {
 }
 
 function Lines({ payload, fill }: { payload: Extract<DashboardPayload, { kind: 'lines' }>; fill: boolean }) {
-    const [root, colors] = useVizColors();
+    const [root, colors] = useVizColors<HTMLElement>();
     return (
-        <figure ref={root as unknown as React.RefObject<HTMLElement>} className={cn('viz-root flex flex-col', fill && 'h-full')}>
+        <figure ref={root} className={cn('viz-root flex flex-col', fill && 'h-full')}>
             <div className={cn('relative', fill ? 'min-h-[7rem] flex-1' : 'h-44')}>
                 <LineChart labels={payload.labels} series={payload.series} colors={colors} label={payload.series.map((s) => s.name).join(' and ')} />
             </div>
@@ -213,8 +225,8 @@ export function WidgetBody({ payload, onSetup, fill = false }: { payload: Dashbo
         case 'links':
             return (
                 <ul className="space-y-0.5">
-                    {payload.links.map((link) => (
-                        <li key={link.url + link.label}>
+                    {payload.links.map((link, index) => (
+                        <li key={`${index}-${link.url}`}>
                             <Anchor href={link.url} className="-mx-2 block truncate rounded-md px-2 py-1.5 text-sm font-medium text-primary transition-colors hover:bg-muted/60">{link.label}</Anchor>
                         </li>
                     ))}

@@ -1,5 +1,5 @@
 import { CSSProperties, DragEvent, KeyboardEvent, PointerEvent as ReactPointerEvent, useCallback, useEffect, useRef, useState } from 'react';
-import { Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import axios from 'axios';
 import { ArrowLeft, ArrowRight, Check, GripVertical, LayoutDashboard, MoreHorizontal, Pencil, Plus, RefreshCw, Settings2, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -34,7 +34,7 @@ const DASHBOARD_COLOR = '#0E83DC';
 const span = (cols: number) => cn('col-span-12 xl:[grid-column:span_var(--cols)_/_span_var(--cols)]', cols <= 6 ? 'md:col-span-6' : 'md:col-span-12');
 
 /** Fixed heights: the content scrolls inside, so widgets in a row can line up. */
-const HEIGHTS: Record<DashboardWidgetHeight, string> = { auto: '', sm: 'h-44 overflow-y-auto', md: 'h-72 overflow-y-auto', lg: 'h-[28rem] overflow-y-auto' };
+const HEIGHTS: Record<DashboardWidgetHeight, string> = { auto: 'flex-1', sm: 'h-44 flex-none overflow-y-auto', md: 'h-72 flex-none overflow-y-auto', lg: 'h-[28rem] flex-none overflow-y-auto' };
 
 const newId = () => `w${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -60,32 +60,48 @@ export default function DashboardsShow({ workspace, widgets: initial, catalog, c
     const [versions, setVersions] = useState<Record<string, number>>({});
     const [dragging, setDragging] = useState<string | null>(null);
     const grid = useRef<HTMLUListElement>(null);
-    const saveNumber = useRef(0);
+    /** The layout as the user left it. Changed together with the state, so the next change builds on this one. */
     const latest = useRef(widgets);
-    latest.current = widgets;
+    /** Saves run one after another: each sends the layout as it is when its turn comes. */
+    const queue = useRef<Promise<unknown>>(Promise.resolve());
+    /** Widgets the server does not know yet: they load their data once their first save went through. */
+    const [unsaved, setUnsaved] = useState<Set<string>>(new Set());
+    const lastOver = useRef<string | null>(null);
 
     const entryOf = useCallback((type: string) => catalog.find((entry) => entry.type === type) ?? null, [catalog]);
     const reload = (ids: string[]) => setVersions((current) => ({ ...current, ...Object.fromEntries(ids.map((id) => [id, (current[id] ?? 0) + 1])) }));
+    const show = (next: DashboardWidget[]) => {
+        latest.current = next;
+        setWidgets(next);
+    };
 
     /**
-     * Save the whole layout. `optimistic`: show it at once (moving, resizing, removing). Otherwise wait for the
-     * server (adding, settings): a widget can only load its data once the server knows it.
+     * Show a new layout at once and save it. Saves are queued, never in parallel: two answers can then not
+     * arrive in the wrong order, and a save always carries everything changed until its turn. Resolves to
+     * whether the layout is saved. `reloadIds`: widgets whose data must be loaded again afterwards.
      */
-    const save = async (next: DashboardWidget[], { optimistic, reloadIds = [] }: { optimistic: boolean; reloadIds?: string[] }) => {
-        const number = ++saveNumber.current;
-        const before = latest.current;
-        if (optimistic) setWidgets(next);
-        try {
-            const response = await axios.put<{ widgets: DashboardWidget[] }>(route('dashboard.update', workspace.slug), { widgets: next });
-            if (number !== saveNumber.current) return true; // a newer save is on its way: its answer decides
-            setWidgets(response.data.widgets);
-            reload(reloadIds);
-            return true;
-        } catch {
-            if (number === saveNumber.current && optimistic) setWidgets(before);
-            toast.error('The dashboard could not be saved.');
-            return false;
-        }
+    const commit = (next: DashboardWidget[], reloadIds: string[] = []): Promise<boolean> => {
+        show(next);
+        const run = async () => {
+            const sent = latest.current;
+            try {
+                const response = await axios.put<{ widgets: DashboardWidget[] }>(route('dashboard.update', workspace.slug), { widgets: sent });
+                // nothing changed meanwhile: take the server's reading of it (it may have cleaned a setting)
+                if (latest.current === sent) show(response.data.widgets);
+                // the browser's history keeps the page as it was loaded: without this, Back shows the old layout
+                // and the next change would save it over the new one
+                router.replaceProp('widgets', response.data.widgets);
+                setUnsaved((current) => (current.size === 0 ? current : new Set([...current].filter((id) => !sent.some((w) => w.id === id)))));
+                reload(reloadIds);
+                return true;
+            } catch {
+                toast.error('The dashboard could not be saved. Check your connection and change it again.');
+                return false;
+            }
+        };
+        const result = queue.current.then(run);
+        queue.current = result;
+        return result;
     };
 
     const add = async (entry: DashboardCatalogEntry) => {
@@ -95,7 +111,9 @@ export default function DashboardsShow({ workspace, widgets: initial, catalog, c
         }
         const widget: DashboardWidget = { id: newId(), type: entry.type, cols: entry.cols, height: 'auto', title: null, settings: defaultSettings(entry) };
         setAdding(false);
-        if ((await save([...latest.current, widget], { optimistic: false })) && needsSetup(entry)) setEditing(widget);
+        setUnsaved((current) => new Set(current).add(widget.id));
+        const saved = await commit([...latest.current, widget]);
+        if (saved && needsSetup(entry) && latest.current.some((w) => w.id === widget.id)) setEditing(widget);
     };
 
     const move = (id: string, by: -1 | 1) => {
@@ -104,24 +122,33 @@ export default function DashboardsShow({ workspace, widgets: initial, catalog, c
         if (index < 0 || target < 0 || target >= latest.current.length) return;
         const next = [...latest.current];
         [next[index], next[target]] = [next[target], next[index]];
-        void save(next, { optimistic: true });
+        void commit(next);
     };
 
     // Drag and drop (the browser's own, as on the boards): the dragged widget takes the place of the one it is over.
     const onDragOver = (event: DragEvent, overId: string) => {
-        if (!arranging || !dragging || dragging === overId) return;
-        event.preventDefault();
+        if (!arranging || !dragging) return;
+        event.preventDefault(); // every widget is a place to drop, the dragged one's own included
+        if (overId === dragging) {
+            lastOver.current = null;
+            return;
+        }
+        // one swap per widget entered: a larger widget still under the pointer after the swap must not swap back
+        if (overId === lastOver.current) return;
         const from = latest.current.findIndex((w) => w.id === dragging);
         const to = latest.current.findIndex((w) => w.id === overId);
         if (from < 0 || to < 0) return;
+        lastOver.current = overId;
         const next = [...latest.current];
         next.splice(to, 0, ...next.splice(from, 1));
-        setWidgets(next);
+        show(next);
     };
+    const orderBefore = useRef<string>('');
     const onDragEnd = () => {
         if (!dragging) return;
         setDragging(null);
-        void save(latest.current, { optimistic: true });
+        lastOver.current = null;
+        if (latest.current.map((w) => w.id).join() !== orderBefore.current) void commit(latest.current);
     };
 
     const clamp = (cols: number) => Math.max(columns.min, Math.min(columns.max, cols));
@@ -132,8 +159,9 @@ export default function DashboardsShow({ workspace, widgets: initial, catalog, c
         const gap = parseFloat(getComputedStyle(grid.current).columnGap) || 0;
         const unit = (grid.current.clientWidth + gap) / columns.max;
         const cols = clamp(Math.round((clientX - left + gap) / unit));
-        if (latest.current.find((w) => w.id === id)?.cols !== cols) setWidgets(patch(id, { cols }));
+        if (latest.current.find((w) => w.id === id)?.cols !== cols) show(patch(id, { cols }));
     };
+    const colsBefore = useRef(0);
 
     return (
         <AppLayout>
@@ -191,7 +219,7 @@ export default function DashboardsShow({ workspace, widgets: initial, catalog, c
                                     style={{ '--cols': widget.cols } as CSSProperties}
                                     className={cn(span(widget.cols), 'min-w-0', dragging === widget.id && 'opacity-50')}
                                     onDragOver={(event) => onDragOver(event, widget.id)}
-                                    onDrop={(event) => event.preventDefault()}
+                                    onDrop={(event) => { event.preventDefault(); onDragEnd(); }}
                                 >
                                     <WidgetFrame
                                         workspace={workspace}
@@ -201,17 +229,19 @@ export default function DashboardsShow({ workspace, widgets: initial, catalog, c
                                         arranging={arranging}
                                         first={index === 0}
                                         last={index === widgets.length - 1}
-                                        onDragStart={() => setDragging(widget.id)}
+                                        ready={!unsaved.has(widget.id)}
+                                        onDragStart={() => { orderBefore.current = latest.current.map((w) => w.id).join(); lastOver.current = null; setDragging(widget.id); }}
                                         onDragEnd={onDragEnd}
                                         onRefresh={() => reload([widget.id])}
                                         onSettings={() => setEditing(widget)}
                                         onMove={(by) => move(widget.id, by)}
                                         columns={columns}
-                                        onWidth={(cols) => void save(patch(widget.id, { cols: clamp(cols) }), { optimistic: true })}
-                                        onHeight={(height) => void save(patch(widget.id, { height }), { optimistic: true })}
+                                        onWidth={(cols) => { if (clamp(cols) !== widget.cols) void commit(patch(widget.id, { cols: clamp(cols) })); }}
+                                        onHeight={(height) => void commit(patch(widget.id, { height }))}
+                                        onResizeStart={() => { colsBefore.current = widget.cols; }}
                                         onResizing={(clientX, left) => resizeTo(widget.id, clientX, left)}
-                                        onResized={() => void save(latest.current, { optimistic: true })}
-                                        onRemove={() => void save(latest.current.filter((w) => w.id !== widget.id), { optimistic: true })}
+                                        onResized={() => { if (latest.current.find((w) => w.id === widget.id)?.cols !== colsBefore.current) void commit(latest.current); }}
+                                        onRemove={() => void commit(latest.current.filter((w) => w.id !== widget.id))}
                                     />
                                 </li>
                             );
@@ -226,9 +256,11 @@ export default function DashboardsShow({ workspace, widgets: initial, catalog, c
                 entry={editing ? entryOf(editing.type) : null}
                 choices={choices}
                 onClose={() => setEditing(null)}
-                onSave={(changed) => {
-                    setEditing(null);
-                    void save(latest.current.map((w) => (w.id === changed.id ? changed : w)), { optimistic: false, reloadIds: [changed.id] });
+                onSave={async (changed) => {
+                    // the dialog stays open until the save went through: a failed save must not lose what was typed
+                    const saved = await commit(latest.current.map((w) => (w.id === changed.id ? changed : w)), [changed.id]);
+                    if (saved) setEditing(null);
+                    return saved;
                 }}
             />
         </AppLayout>
@@ -240,6 +272,8 @@ interface FrameProps {
     widget: DashboardWidget;
     entry: DashboardCatalogEntry;
     version: number;
+    /** False for a widget the server does not know yet: its data cannot be asked for. */
+    ready: boolean;
     /** Edit mode: the drag handle, the resize edge and the full menu are only there then. */
     arranging: boolean;
     first: boolean;
@@ -253,12 +287,13 @@ interface FrameProps {
     onWidth: (cols: number) => void;
     onHeight: (height: DashboardWidgetHeight) => void;
     /** The right edge is being dragged: the pointer's x and the widget's left edge. */
+    onResizeStart: () => void;
     onResizing: (clientX: number, left: number) => void;
     onResized: () => void;
     onRemove: () => void;
 }
 
-function WidgetFrame({ workspace, widget, entry, version, arranging, first, last, columns, onDragStart, onDragEnd, onRefresh, onSettings, onMove, onWidth, onHeight, onResizing, onResized, onRemove }: FrameProps) {
+function WidgetFrame({ workspace, widget, entry, version, ready, arranging, first, last, columns, onDragStart, onDragEnd, onRefresh, onSettings, onMove, onWidth, onHeight, onResizeStart, onResizing, onResized, onRemove }: FrameProps) {
     const [payload, setPayload] = useState<DashboardPayload | null>(null);
     const [loading, setLoading] = useState(true);
     const Icon = widgetIcon(entry.icon);
@@ -267,6 +302,7 @@ function WidgetFrame({ workspace, widget, entry, version, arranging, first, last
     const title = widget.title ?? (groupBy ? `Issues by ${groupBy.toLowerCase()}` : entry.title);
 
     useEffect(() => {
+        if (!ready) return;
         let alive = true;
         setLoading(true);
         axios.get<DashboardPayload>(route('dashboard.widgets.data', [workspace.slug, widget.id]))
@@ -274,7 +310,7 @@ function WidgetFrame({ workspace, widget, entry, version, arranging, first, last
             .catch(() => { if (alive) setPayload({ kind: 'error', message: 'This widget could not be loaded.' }); })
             .finally(() => { if (alive) setLoading(false); });
         return () => { alive = false; };
-    }, [workspace.slug, widget.id, version]);
+    }, [workspace.slug, widget.id, version, ready]);
 
     const total = payload?.kind === 'list' && typeof payload.total === 'number' ? payload.total : null;
 
@@ -283,10 +319,12 @@ function WidgetFrame({ workspace, widget, entry, version, arranging, first, last
         if (!frame.current) return;
         event.preventDefault();
         const left = frame.current.getBoundingClientRect().left;
+        onResizeStart();
         const move = (e: PointerEvent) => onResizing(e.clientX, left);
         const up = () => {
             window.removeEventListener('pointermove', move);
             window.removeEventListener('pointerup', up);
+            window.removeEventListener('pointercancel', up);
             document.body.style.removeProperty('cursor');
             document.body.style.removeProperty('user-select');
             onResized();
@@ -295,6 +333,8 @@ function WidgetFrame({ workspace, widget, entry, version, arranging, first, last
         document.body.style.userSelect = 'none';
         window.addEventListener('pointermove', move);
         window.addEventListener('pointerup', up);
+        // a touch the browser takes over (scroll, gesture) ends the resize too
+        window.addEventListener('pointercancel', up);
     };
     const onEdgeKey = (event: KeyboardEvent<HTMLDivElement>) => {
         const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
@@ -347,7 +387,8 @@ function WidgetFrame({ workspace, widget, entry, version, arranging, first, last
                     </DropdownMenuContent>
                 </DropdownMenu>}
             </header>
-            <div className={cn('min-w-0 flex-1 px-3 py-2.5', HEIGHTS[widget.height])}>
+            {/* a fixed height is the body's own height (not a flex basis, which a column's content overrules) */}
+            <div className={cn('min-w-0 px-3 py-2.5', HEIGHTS[widget.height])}>
                 {payload === null ? <WidgetSkeleton /> : <WidgetBody payload={payload} onSetup={onSettings} fill={widget.height !== 'auto'} />}
             </div>
             {/* the right edge (edit mode): drag it (or use the arrow keys) to make the widget wider or narrower. Wide

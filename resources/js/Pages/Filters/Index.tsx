@@ -65,7 +65,7 @@ export default function FiltersIndex({ workspace, query, page, perPage, error, r
 
     const run = (q: string) => {
         window.clearTimeout(timer.current);
-        asked.current = q;
+        asked.current = q.trim(); // the server answers with the trimmed text
         router.get(url(q), {}, { preserveState: true, preserveScroll: true, replace: true });
     };
 
@@ -85,6 +85,8 @@ export default function FiltersIndex({ workspace, query, page, perPage, error, r
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [result.canonical, error?.message]);
     useEffect(() => () => window.clearTimeout(timer.current), []);
+    // a click that leaves this view (a rail link, the sidebar) wins over a search still waiting in the timer
+    useEffect(() => router.on('start', () => window.clearTimeout(timer.current)), []);
 
     const onBuilderChange = (next: FilterBuilderState) => {
         fromBuilder.current = true;
@@ -171,8 +173,10 @@ export default function FiltersIndex({ workspace, query, page, perPage, error, r
                                     {(['basic', 'text'] as Mode[]).map((m) => (
                                         <button
                                             key={m} type="button" role="tab" aria-selected={mode === m}
-                                            disabled={m === 'basic' && (result.simple === null || error !== null)}
-                                            title={m === 'basic' && result.simple === null ? 'This query uses brackets or NOT: edit it as text.' : undefined}
+                                            // the rows show the query as it was last run: not available for one that cannot be
+                                            // shown as rows, has a mistake, or was typed and not run yet
+                                            disabled={m === 'basic' && (result.simple === null || error !== null || text.trim() !== query.trim())}
+                                            title={m === 'basic' && result.simple === null ? 'This query uses brackets or NOT: edit it as text.' : m === 'basic' && text.trim() !== query.trim() ? 'Run the query first.' : undefined}
                                             onClick={() => setMode(m)}
                                             className={cn('rounded px-2.5 py-1 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50', mode === m ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground')}
                                         >
@@ -209,10 +213,11 @@ export default function FiltersIndex({ workspace, query, page, perPage, error, r
                         {error && (
                             <div role="alert" className="mt-3 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
                                 <p className="font-medium text-destructive">{error.message}</p>
+                                {/* the position counts characters (an emoji is one), so the text is cut by characters too */}
                                 <p className="mt-1 overflow-x-auto whitespace-pre font-mono text-xs text-muted-foreground">
-                                    {query.slice(0, error.position)}
-                                    <mark className="rounded bg-destructive/20 px-0.5 text-foreground">{query.slice(error.position, error.position + 1) || '␣'}</mark>
-                                    {query.slice(error.position + 1)}
+                                    {Array.from(query).slice(0, error.position).join('')}
+                                    <mark className="rounded bg-destructive/20 px-0.5 text-foreground">{Array.from(query)[error.position] ?? '␣'}</mark>
+                                    {Array.from(query).slice(error.position + 1).join('')}
                                 </p>
                             </div>
                         )}
@@ -231,8 +236,8 @@ export default function FiltersIndex({ workspace, query, page, perPage, error, r
                                 {result.rows.length > 0 && <div className="mt-1"><IssueTable rows={result.rows} /></div>}
                                 {pages > 1 && (
                                     <div className="mt-6 flex justify-between">
-                                        {page > 1 ? <Link href={url(text, page - 1)} preserveState className="text-sm font-medium text-foreground/70 hover:text-foreground">← Previous</Link> : <span />}
-                                        {page < pages ? <Link href={url(text, page + 1)} preserveState className="text-sm font-medium text-foreground/70 hover:text-foreground">Next →</Link> : <span />}
+                                        {page > 1 ? <Link href={url(query, page - 1)} preserveState className="text-sm font-medium text-foreground/70 hover:text-foreground">← Previous</Link> : <span />}
+                                        {page < pages ? <Link href={url(query, page + 1)} preserveState className="text-sm font-medium text-foreground/70 hover:text-foreground">Next →</Link> : <span />}
                                     </div>
                                 )}
                             </>

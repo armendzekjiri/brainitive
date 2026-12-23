@@ -4,7 +4,6 @@ import {
     ArcElement, BarElement, CategoryScale, Chart as ChartJS, LineElement, LinearScale, PointElement, Tooltip, type ChartOptions, type TooltipItem,
 } from 'chart.js';
 import { Bar, Doughnut, Line } from 'react-chartjs-2';
-import { useTheme } from '@/hooks/useTheme';
 
 /*
  * Dashboard charts (v1.56.0) with Chart.js. Colours are never written here: they are read from the `.viz-root`
@@ -29,10 +28,16 @@ export interface VizColors {
 const FALLBACK: VizColors = { surface: '#ffffff', series: '#2a78d6', reference: '#8a8983', grid: '#e7e7e7', ink: '#191919', muted: '#666666', categories: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'] };
 
 /** The chart colours of the current theme, read from the element's own CSS variables. */
-export function useVizColors(): [React.RefObject<HTMLDivElement>, VizColors] {
-    const ref = useRef<HTMLDivElement>(null);
-    const { resolvedTheme } = useTheme();
+export function useVizColors<T extends HTMLElement = HTMLDivElement>(): [React.RefObject<T>, VizColors] {
+    const ref = useRef<T>(null);
     const [colors, setColors] = useState<VizColors>(FALLBACK);
+    // the theme is a class on <html>: watch it, so a chart follows the theme menu at once (a canvas has no CSS)
+    const [theme, setTheme] = useState(0);
+    useEffect(() => {
+        const observer = new MutationObserver(() => setTheme((n) => n + 1));
+        observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+        return () => observer.disconnect();
+    }, []);
 
     useEffect(() => {
         if (!ref.current) return;
@@ -55,7 +60,7 @@ export function useVizColors(): [React.RefObject<HTMLDivElement>, VizColors] {
             categories: FALLBACK.categories.map((fallback, index) => read(`--viz-cat-${index + 1}`, fallback)),
         });
         probe.remove();
-    }, [resolvedTheme]);
+    }, [theme]);
 
     return [ref, colors];
 }

@@ -18,7 +18,8 @@ interface Props {
     entry: DashboardCatalogEntry | null;
     choices: DashboardChoices;
     onClose: () => void;
-    onSave: (widget: DashboardWidget) => void;
+    /** Saves; resolves to whether it worked. The dialog closes only then. */
+    onSave: (widget: DashboardWidget) => Promise<boolean>;
 }
 
 /** Widths offered by name; any width from 3 to 12 columns can be set by dragging a widget's right edge. */
@@ -35,6 +36,7 @@ export function WidgetSettingsDialog({ widget, entry, choices, onClose, onSave }
     const [cols, setCols] = useState(6);
     const [height, setHeight] = useState<DashboardWidgetHeight>('auto');
     const [settings, setSettings] = useState<Record<string, DashboardSettingValue>>({});
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         if (!widget) return;
@@ -47,9 +49,15 @@ export function WidgetSettingsDialog({ widget, entry, choices, onClose, onSave }
     if (!widget || !entry) return null;
 
     const set = (name: string, value: DashboardSettingValue) => setSettings((current) => ({ ...current, [name]: value }));
-    const submit = (e: FormEvent) => {
+    const submit = async (e: FormEvent) => {
         e.preventDefault();
-        onSave({ ...widget, title: title.trim() === '' ? null : title.trim(), cols, height, settings });
+        if (saving) return;
+        setSaving(true);
+        try {
+            await onSave({ ...widget, title: title.trim() === '' ? null : title.trim(), cols, height, settings });
+        } finally {
+            setSaving(false);
+        }
     };
 
     const picker = (field: DashboardSettingField, options: { value: string | number; label: string }[], placeholder: string) => (
@@ -63,7 +71,7 @@ export function WidgetSettingsDialog({ widget, entry, choices, onClose, onSave }
     );
 
     return (
-        <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+        <Dialog open onOpenChange={(open) => { if (!open && !saving) onClose(); }}>
             <DialogContent className="overflow-y-auto sm:max-w-md" style={{ maxHeight: '90vh' }}>
                 <form onSubmit={submit} className="space-y-4">
                     <DialogHeader>
@@ -126,8 +134,8 @@ export function WidgetSettingsDialog({ widget, entry, choices, onClose, onSave }
                     </div>
 
                     <DialogFooter>
-                        <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
-                        <Button type="submit">Save</Button>
+                        <Button type="button" variant="ghost" onClick={onClose} disabled={saving}>Cancel</Button>
+                        <Button type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save'}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

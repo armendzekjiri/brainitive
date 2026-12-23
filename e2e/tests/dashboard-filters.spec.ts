@@ -83,7 +83,15 @@ test.describe('filters and dashboard', () => {
 
     test('a dashboard is filled, arranged and kept', async ({ page }) => {
         const issue = uid('Ship the dashboard');
+        // wide enough for a widget's own width to count (below that every widget takes its row)
+        await page.setViewportSize({ width: 1440, height: 900 });
         const workspace = await workspaceWithIssues(page, [issue]);
+        /** Do something that changes the layout; resolves when the server has stored it. */
+        const stored = async (action: () => Promise<void>) => {
+            const response = page.waitForResponse((r) => r.request().method() === 'PUT' && new URL(r.url()).pathname.endsWith('/dashboard'));
+            await action();
+            expect((await response).status()).toBe(200);
+        };
 
         // the first visit has the starter widgets; "Recently updated" already shows the new issue
         await page.goto(`${urls.workspace(workspace.slug)}/dashboard`);
@@ -138,8 +146,13 @@ test.describe('filters and dashboard', () => {
 
         // remove one, and everything is still so after a reload
         await widget(page, 'My time this week').getByRole('button', { name: 'My time this week: more' }).click();
-        await page.getByRole('menuitem', { name: 'Remove' }).click();
+        await stored(() => page.getByRole('menuitem', { name: 'Remove' }).click());
         await expect(widget(page, 'My time this week')).toHaveCount(0);
+        // a fixed height: the widget's content scrolls inside it
+        await widget(page, 'Everything').getByRole('button', { name: 'Everything: more' }).click();
+        await stored(() => page.getByRole('menuitemradio', { name: 'Short', exact: true }).click());
+        const short = await widget(page, 'Everything').boundingBox();
+        expect(short!.height).toBeLessThan(240);
         await page.getByRole('button', { name: 'Done', exact: true }).click();
         await expect(page.getByRole('button', { name: 'Add widget' })).toHaveCount(0);
         await page.reload();
@@ -156,6 +169,11 @@ test.describe('filters and dashboard', () => {
         await widget(page, 'Everything').getByRole('link', { name: 'See all' }).click();
         await expect(page).toHaveURL(/\/filters\?/);
         await expect(page.getByRole('table', { name: 'Issues' }).getByRole('link', { name: issue })).toBeVisible();
+        // Back shows the dashboard as it was left, not as it was first loaded
+        await page.goBack();
+        await expect(widgets.first()).toHaveAccessibleName('Note');
+        await expect(widget(page, 'My time this week')).toHaveCount(0);
+        await expect(widget(page, 'Everything')).toBeVisible();
 
         // the sidebar leads back, and signing in again lands here too
         await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Dashboard', exact: true }).click();
