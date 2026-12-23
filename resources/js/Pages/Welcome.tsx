@@ -79,6 +79,7 @@ import {
     UsersRound,
     Terminal,
     ScanText,
+    FileSignature,
     Laptop,
     type LucideIcon,
 } from 'lucide-react';
@@ -404,6 +405,20 @@ const SPOTLIGHT: {
     shortcut?: string;
 }[] = [
     {
+        key: 'dashboard',
+        version: 'v1.56',
+        icon: LayoutDashboard,
+        color: '#0E83DC',
+        title: 'A dashboard that is yours',
+        description:
+            'Start your day on your own dashboard: more than 20 widgets for your work, your sprints and your inboxes, arranged by drag and drop. Filters with a query language decide what a list or a chart shows.',
+        points: [
+            'Drag to move, drag the edge to resize',
+            'Bars, columns, doughnuts and burndowns',
+            'assignee = me() AND due <= 7d: saved filters feed your widgets',
+        ],
+    },
+    {
         key: 'documents',
         version: 'v1.56',
         icon: ScanText,
@@ -418,31 +433,17 @@ const SPOTLIGHT: {
         ],
     },
     {
-        key: 'desktop',
-        version: 'v1.49',
-        icon: Laptop,
-        color: '#0E83DC',
-        title: 'Brainitive on your desktop',
+        key: 'contracts',
+        version: 'v1.56',
+        icon: FileSignature,
+        color: '#7C3AED',
+        title: 'Never miss a renewal',
         description:
-            'A desktop app for Mac, Windows and Linux is on its way, built on a new open API. Capture a thought from anywhere with one shortcut; My Day and the timer live in your menu bar. Beta, coming soon.',
+            'Contracts & warranties keeps track of what is running: subscriptions, hosting, insurance, the warranty of the new dishwasher. See what ends soon and get reminded before it renews or runs out.',
         points: [
-            'Quick capture with a global shortcut, even offline',
-            'Cloud or your own server, signed in through your browser',
-            'Sign in a TV or other device with a short code',
-        ],
-    },
-    {
-        key: 'email-digest',
-        version: 'v1.48',
-        icon: Inbox,
-        color: '#69A748',
-        title: 'One email, not ten',
-        description:
-            'Five issues assigned in a row, a burst of comments, a page full of mentions: everything that happens for you within a minute arrives as one email per workspace. The bell and push stay instant.',
-        points: [
-            'Every entry links straight to its issue or doc',
-            'Sign-in, security and customer emails never wait',
-            'Self-hosters choose the wait, or turn it off',
+            'Contracts with notice periods, warranties with their receipts',
+            'Reminders you set yourself: when they start, how often, until you stop them',
+            'Private, or shared with the workspace',
         ],
     },
 ];
@@ -899,6 +900,20 @@ export default function Welcome({
             color: '#0E83DC',
             items: [
                 {
+                    icon: LayoutDashboard,
+                    title: 'Dashboard & widgets',
+                    description:
+                        'Your own start page: more than 20 widgets for work, sprints, charts and inboxes, moved and resized by drag and drop.',
+                    isNew: true,
+                },
+                {
+                    icon: ListFilter,
+                    title: 'Filters & query language',
+                    description:
+                        'Search every project with conditions or a query (assignee = me() AND due <= 7d), save it, share it, chart it.',
+                    isNew: true,
+                },
+                {
                     icon: LayoutTemplate,
                     title: 'Project templates',
                     description:
@@ -1095,6 +1110,13 @@ export default function Welcome({
                         'Save links and resources into collections, with previews fetched for you.',
                 },
                 {
+                    icon: FileSignature,
+                    title: 'Contracts & warranties',
+                    description:
+                        'Subscriptions, contracts and warranties with their end dates and reminders you set yourself, private or shared.',
+                    isNew: true,
+                },
+                {
                     icon: ScanText,
                     title: 'Paperless documents',
                     description:
@@ -1138,6 +1160,13 @@ export default function Welcome({
                     title: 'Meetings: Google Meet & Teams',
                     description:
                         'Schedule a meeting from a card, doc or the calendar — invitations from your own calendar, Join right on the card, notes in one click.',
+                    isNew: true,
+                },
+                {
+                    icon: KeyRound,
+                    title: 'One-time secrets',
+                    description:
+                        'Send a password through a link that destroys itself. Encrypted in your browser, with a passphrase, an expiry and a limit of opens.',
                     isNew: true,
                 },
                 {
