@@ -22,6 +22,7 @@ use App\Models\ProjectHealthReport;
 use App\Models\ProjectTemplate;
 use App\Models\Release;
 use App\Models\SnippetCollection;
+use App\Models\ToolSecret;
 use App\Models\User;
 use App\Models\WorkloadAllocation;
 use App\Models\Workspace;
@@ -45,6 +46,7 @@ use App\Policies\ProjectPolicy;
 use App\Policies\ProjectTemplatePolicy;
 use App\Policies\ReleasePolicy;
 use App\Policies\SnippetPolicy;
+use App\Policies\ToolSecretPolicy;
 use App\Policies\WorkloadPolicy;
 use App\Policies\WorkspacePolicy;
 use App\Support\Admin\InstanceMailConfig;
@@ -195,6 +197,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(BookingPage::class, BookingPagePolicy::class); // booking pages (v1.45.0, BRAI-158)
         Gate::policy(DocumentCollection::class, DocumentCollectionPolicy::class); // documents (v1.56.0)
         Gate::policy(Document::class, DocumentPolicy::class);
+        Gate::policy(ToolSecret::class, ToolSecretPolicy::class); // Tools → one-time secret (v1.56.0)
         // client billing (v1.38.0): workspace admins only
         Gate::define('manageBilling', [BillingPolicy::class, 'manageBilling']);
 

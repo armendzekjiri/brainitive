@@ -36,6 +36,7 @@ use App\Notifications\TaskAssignedNotification;
 use App\Notifications\TicketSlaBreachedNotification;
 use App\Notifications\TicketSlaWarningNotification;
 use App\Notifications\TicketStatusChangedNotification;
+use App\Notifications\ToolSecretOpenedNotification;
 use App\Notifications\WebhookDisabledNotification;
 use App\Notifications\WorkspaceRoleChangedNotification;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -113,6 +114,7 @@ class CatalogNotificationContractTest extends TestCase
             new ReviewRequestedNotification($review, $this->editor), // BRAI-80
             new ReviewDecidedNotification($review, 'changes_requested', 'Shorter please', $this->viewer),
             new ReviewCommentedNotification($review, $pageComment, $this->viewer),
+            new ToolSecretOpenedNotification('Database password [x](y)', now()->subDay()->toIso8601String(), 1, 2, now()->toIso8601String()), // Tools (v1.56.0)
         ];
     }
 

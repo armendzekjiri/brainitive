@@ -2834,3 +2834,83 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 - **Inline PDF preview** is the browser's own viewer in an `<iframe>`; where `navigator.pdfViewerEnabled` is false
   (phones, headless Chromium) the page shows "Open the PDF" instead.
 
+
+### Tools: one-time secret links (v1.56.0)
+Plan and the cryptographic format: [`tasks/feat-tools.md`](./tasks/feat-tools.md). Code map: ARCHITECTURE → "Tools".
+- **The server never reads a secret, so it can never validate one.** It bounds bytes, not characters
+  (`ToolSecrets::payloadLimit()`: 6 bytes per character because JSON escapes a control character to `\u0000`, plus
+  4096; `fileLimit()`: the file + 29 bytes). The 10,000-character limit itself is checked in the browser only.
+- **Three values, three jobs.** The *link id* (`1-` + 24 random bytes, in the path) finds the row; only its sha256 is
+  stored. The *access value* (HKDF of the link key alone) proves the opener has the part after `#`: without it the
+  server answers `key_wrong` **before it counts or spends anything**, so someone who only has the address (an access
+  log, a chat preview, a mail scanner) can neither burn an open nor burn the five passphrase attempts. The
+  *passphrase proof* (HKDF of link key ‖ PBKDF2(passphrase)) is what the five attempts count. Because the proof depends
+  on the link key too, `proof_hash` in a database copy says nothing about the passphrase.
+- **What is inherent:** whoever has the whole link can open it, and whoever has the whole link *and* the database can
+  guess a passphrase offline (PBKDF2, 600,000 rounds each). The id is in web-server access logs; the key never is.
+  And "the server cannot read it" is about what is stored and sent (database, files, backups, logs, a later breach):
+  the page's JavaScript comes from the same server, so a server that serves changed code could read a secret while it
+  is typed or opened. Every browser-encrypted web tool has this limit; do not word marketing copy beyond it.
+- **`/s/` already belonged to doc / issue share links** (`share.show`, `[A-Za-z0-9]{20,64}`). Secret ids carry a `-`
+  after the format digit, so no URL matches both; only the GET has a route pattern (a `where()` on the POSTs would
+  turn a malformed id into 405 through the GET fallback), the POSTs answer `gone` from the controller.
+- **One request for text and file.** The reveal answers `uint32 header length ‖ header JSON ‖ encrypted file`, so the
+  last open can delete everything in the request that hands it out. A second request for the file would need the
+  file to outlive the open. The file is opened **under the row lock** and deleted from the disk **before** it is
+  streamed (an open handle keeps reading an unlinked file on Linux); the stream callback deletes again for file
+  systems that refuse, and runs with `ignore_user_abort(true)`.
+- **All state changes on the locked row, and failures still commit.** `reveal()` / `sendCode()` return a result from
+  inside `DB::transaction` instead of throwing: a thrown exception would roll back the attempt counter. File deletes
+  go through `DB::afterCommit`. Wrong passphrases are counted over the secret's whole life (not reset by a good open).
+- **A file that cannot be read spends nothing.** The `local` disk has `throw => false`: `readStream()` answers null for
+  a missing or unreadable file. `reveal()` then returns `unavailable` (503) before it counts the open, so a disk hiccup
+  does not burn a one-open secret. A code mail that fails is taken back the same way (on the locked row, only if it is
+  still the current code; `codes_sent` and the per-address limiter are not charged).
+- **"My links" selects `ToolSecrets::LIST_COLUMNS`, never `*`** (a payload is up to ~85 KB a row), and lists what can
+  still be opened first: those rows count against `max_active` and must stay deletable when the list is cut at 300.
+- **Gone is one answer.** Unknown, used up, expired, deleted and destroyed links get the same page object (404,
+  `secret: null`) and the same JSON; the test compares the serialized answers. Only the request that makes the fifth
+  wrong attempt hears `destroyed` (410). The page never shows the address a code goes to.
+- **Nothing sensitive in sessions, jobs, logs or traces.** `tools.secrets.store` validates by hand and answers JSON even
+  to a form post: Laravel's redirect would flash `payload` and `proof` into the session. The code mail is `notifyNow()`
+  on a notification that is not `ShouldQueue` (a queued job keeps the code in `jobs`); a mail failure is reported as a
+  new exception (the original's trace holds the notification). `QueryException` messages contain the bound values, so
+  `create()` rethrows them as a plain `RuntimeException`. With `MAIL_MAILER=log` (dev, staging) the code is in the mail
+  log, as any mail is.
+- **Emailed codes are bounded three times:** 5 tries per code, `tools.secrets.max_codes` (20) codes per secret, and
+  `code_mails_per_hour` (10) mails per **address** over all secrets (a rate limiter keyed with an HMAC of the address).
+  Without the second bound a link holder could guess 5 codes a minute for 90 days (≈ 648,000 of 1,000,000); without
+  the third a signed-in person could create 200 secrets for one address and flood it. The price of the third: someone
+  can keep an address from getting codes for an hour. The code is stored as an HMAC keyed with `APP_KEY`: six digits hashed plainly are guessed back
+  in a second. The code is checked before the passphrase, so passphrase attempts need the mailbox.
+- **Rows that go by cascade leave files.** `tool_secrets.user_id` cascades; `UserDeletion` and `e2e:prune` read
+  `ToolSecrets::filesOf()` before and call `forgetFiles()` after. As a net, `tools:prune-secrets` deletes files in
+  `tool-secrets/` no row points to, but only when older than an hour (an upload stores its file before its row commits).
+- **The fragment is not a page load.** Pasting the whole link over a cut-off one in the same tab only fires
+  `hashchange`; `SecretOpen` listens for it. `page.goto()` to the same path with another fragment returns `null` in
+  Playwright for the same reason.
+- **Inertia keeps the fragment in `history.state`.** On load it stores the page URL with its `#…` in
+  `history.state.page.url` and in memory, and writes it back on later saves. After a reveal the key is therefore
+  removed with `router.replace({ url: pathname, preserveState: true })` (a client-side visit: cleans both, keeps the
+  component and the revealed secret), not with `history.replaceState(history.state, …)`, which only cleans the
+  address bar. Before the reveal the key is in that state by Inertia's design (this browser only).
+- **A public Inertia page outside `AppLayout` has no `<Toaster>`:** `toast()` silently does nothing there. `SecretOpen`
+  mounts its own.
+- **WebCrypto needs a secure context** (https or localhost): on plain http over a LAN address `crypto.subtle` is
+  undefined. Both pages check `cryptoAvailable()` and say so instead of sending anything. `crypto.randomUUID()` is
+  missing there too (not used).
+- **TypeScript 5.9 and WebCrypto:** a bare `Uint8Array` is `Uint8Array<ArrayBufferLike>` and is refused as
+  `BufferSource`. `lib/secrets/crypto.ts` uses `type Bytes = Uint8Array<ArrayBuffer>` throughout.
+- **`lib/secrets/*.ts` have no imports on purpose:** Node 22 runs them as they are (type stripping), so
+  `node --test tests/js/secrets-crypto.test.mjs` checks the format against `node:crypto` without a test dependency. It is
+  not part of `php artisan test` or CI yet. A new import (even `@/…`) breaks that.
+- **Throttles count inside one PHPUnit test.** `tools.secrets.reveal` allows 12 a minute: a test that reveals more
+  often gets 429 (the cache is an array per test, not per request).
+- **The notification category `tools` has no entry in `components/notifications/categories.tsx`** (like `bookings`):
+  the bell shows the neutral icon. Adding one needs the key in `NotificationCategoryKey` too.
+- **Adding an npm package in a worktree without touching the main checkout:** `node_modules` as a real folder of
+  symlinks to the main checkout's entries, `npm install <pkg> --package-lock-only`, then unpack `npm pack <pkg>` into the
+  worktree's `node_modules/<pkg>`. `--package-lock-only` rewrites the lock file's top-level `"name"` to the folder's
+  name: put `brainitive` back. After the merge the main checkout needs `npm ci`.
+- **Creating `brainitive_test_<name>` on this machine:** there is no PostgreSQL socket in `/tmp` and no role for the OS
+  user; `sudo -u postgres createdb -O <DB_USERNAME> brainitive_test_<name>` works.

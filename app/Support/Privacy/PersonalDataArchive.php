@@ -7,6 +7,7 @@ use App\Models\Item;
 use App\Models\Page;
 use App\Models\User;
 use App\Notifications\NotificationCatalog;
+use App\Support\Tools\ToolSecrets;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -118,6 +119,7 @@ final class PersonalDataArchive
         $this->guestPortals();
         $this->uploads();
         $this->documents();
+        $this->secretLinks();
 
         $this->zip->addFromString('README.txt', self::readme());
         $this->json('manifest.json', [
@@ -926,6 +928,21 @@ final class PersonalDataArchive
         });
     }
 
+    /**
+     * One-time secret links (Tools, v1.56.0): what the person set and what happened to each link. The content is
+     * not here: it is stored encrypted, and only the link — which the server never has — can decrypt it.
+     */
+    private function secretLinks(): void
+    {
+        $rows = array_map(function (array $row) {
+            unset($row['uuid'], $row['can_delete']);
+
+            return $row;
+        }, ToolSecrets::listFor($this->user, null));
+
+        $this->json('secret_links.json', $rows);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
     /** @param bool|int $count true = count($data), false = don't count, int = this number */
@@ -1109,6 +1126,9 @@ final class PersonalDataArchive
         documents.json         Documents you uploaded or scanned: title, sender, date, tags, notes and the text
                                read from them; copies are in files/documents/ (when they add up to 500 MB or
                                less; otherwise "file" is empty: download them from Documents or ask us).
+        secret_links.json      One-time secret links you created (Tools): label, settings, dates and state. Their
+                               content is not included: it is stored encrypted and can only be read with the
+                               link, which Brainitive does not have.
         files/                 Your profile photo and your uploaded files.
 
         Not included

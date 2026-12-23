@@ -84,6 +84,8 @@ use App\Notifications\TicketResolvedNotification;
 use App\Notifications\TicketSlaBreachedNotification;
 use App\Notifications\TicketSlaWarningNotification;
 use App\Notifications\TicketStatusChangedNotification;
+use App\Notifications\ToolSecretCodeNotification;
+use App\Notifications\ToolSecretOpenedNotification;
 use App\Notifications\VerifyEmailNotification;
 use App\Notifications\WebhookDisabledNotification;
 use App\Notifications\WorkspaceInvitationNotification;
@@ -164,6 +166,7 @@ final class EmailPreviews
             'ticket-assigned' => $member('Ticket assigned', fn () => new TicketAssignedNotification($s->ticket(), $s->sam())),
             'ticket-created-team' => $member('New ticket (team)', fn () => new TicketCreatedNotification($s->ticket(), $s->contact())),
             'ticket-reply-team' => $member('Ticket reply (team)', fn () => new TicketReplyNotification($s->ticket(), $s->ticketReply('<p>Thanks! It works again after clearing the cache.</p>'), $s->contact())),
+            'tool-secret-opened' => $member('Secret link opened (Tools)', fn () => new ToolSecretOpenedNotification('Database password for Sam', now()->subDay()->toIso8601String(), 1, 3, now()->toIso8601String())),
 
             // customers, clients, visitors
             'ticket-created-customer' => ['label' => 'Ticket received', 'group' => 'guest', 'recipient' => 'Helpdesk customer', 'build' => fn () => [new TicketCreatedNotification($s->ticket()), $s->contact()]],
@@ -182,6 +185,7 @@ final class EmailPreviews
             'client-portal-replied' => ['label' => 'Client portal reply', 'group' => 'guest', 'recipient' => 'Client', 'build' => fn () => [new ClientPortalGuestNotification(ClientPortalGuestNotification::REPLIED, $s->portal(), $s->deliverable(), 'Sam Rivera', 'Good point — we will update it tomorrow.'), $s->guest()]],
             'feedback-status-changed' => ['label' => 'Feedback status changed', 'group' => 'guest', 'recipient' => 'Idea follower', 'build' => fn () => [new FeedbackStatusChangedNotification($s->feedbackPost(), $s->feedbackPortal(), 'planned', 'We plan to ship this in November.'), $s->guest()]],
             'billing-report' => ['label' => 'Billing report / invoice', 'group' => 'guest', 'recipient' => 'Client', 'build' => fn () => [$s->billingMail(), null]],
+            'tool-secret-code' => ['label' => 'Code to open a secret link (Tools)', 'group' => 'guest', 'recipient' => 'Recipient of a secret', 'build' => fn () => [new ToolSecretCodeNotification('482913'), (new AnonymousNotifiable)->route('mail', 'jordan@example.com')]],
 
             // account & admin
             'verify-email' => ['label' => 'Verify email', 'group' => 'account', 'recipient' => 'New account', 'build' => fn () => [new VerifyEmailNotification, $s->alex()]],

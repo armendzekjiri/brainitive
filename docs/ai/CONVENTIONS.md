@@ -127,6 +127,8 @@ class Example extends Model
 ### Routes
 - Public: `/`, `/privacy`, `/terms`, `/cookies`, `/refund`, `/imprint`, `/legal/*` (all `LegalController`,
   v1.44.0), `/share/*` (public bookmark/snippet shares).
+- `/s/{token}` is two things: a doc / issue share link (`share.show`, letters and digits) and a one-time secret
+  (`tools.secrets.open`, `1-…`). A third kind needs a pattern that matches neither; `ToolSecretCreateTest` checks both.
 - App: inside `middleware(['auth', 'verified'])`, nested under workspace/project prefixes.
 - Helpdesk **public** widget/portal: `widget/*` + `portal/*` use the `cors` middleware and are
   CSRF-exempt (`bootstrap/app.php`).
@@ -137,6 +139,12 @@ class Example extends Model
   and is served by a controller after its view policy (`DocumentController::file`: fixed `Content-Type` from an
   allowlist, `nosniff`, `Cache-Control: private, no-store`). The type and extension come from the detected
   content (`Document::TYPES`), never the client's name. Never put such a file on the `public` disk "for the preview".
+- **Data the server must not be able to read (one-time secrets, Tools v1.56.0):** encrypted in the browser by
+  `resources/js/lib/secrets/crypto.ts`; the key lives in the URL fragment only. Server code never logs, flashes or echoes
+  link ids, ciphertext, proofs or codes: parameters that carry one are `#[SensitiveParameter]`, endpoints that take them
+  answer JSON even for validation errors (a redirect would flash the input into the session), a failed write is rethrown
+  without its SQL, and a mail with a code is sent with `notifyNow()` (a queued job would store it). Change the format only
+  by adding a version (KNOWLEDGE → "Tools: one-time secret links").
 - **Uploads:** store with `App\Support\Uploads::name()` / `imageName()`. Never use
   `getClientOriginalName()` / `getClientOriginalExtension()` in a stored path.
 - **Raw HTML:** React renders it only through `safeHtmlProp()` (`@/lib/sanitize`); server-side
