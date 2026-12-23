@@ -17,6 +17,9 @@ use Illuminate\Notifications\Messages\MailMessage;
  */
 class ContractReminderNotification extends CatalogNotification
 {
+    /** An entry deleted before the queue got to it needs no reminder (and leaves no failed job). */
+    public $deleteWhenMissingModels = true;
+
     public function __construct(
         public readonly Contract $contract,
         public readonly Workspace $workspace,

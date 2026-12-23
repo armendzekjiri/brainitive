@@ -172,7 +172,7 @@ export function useSidebarNavItems(): SidebarNavItem[] {
             hint: 'Scans and PDFs, sorted and searchable',
             palette: { id: 'nav-documents', label: 'Go to Documents', description: 'Scans and PDFs, sorted and searchable', keywords: 'paperless scan pdf invoice contract archive files ocr', color: '#0891B2' },
         },
-        // Contracts (v1.56.0): contracts and subscriptions, their cost and renewal dates
+        // Contracts (v1.56.0): contracts, subscriptions and warranties — what runs until when
         !!ws && route().has('contracts.index') && {
             key: 'contracts',
             label: 'Contracts',
@@ -180,8 +180,8 @@ export function useSidebarNavItems(): SidebarNavItem[] {
             href: route('contracts.index', ws),
             active: current.startsWith('contracts.'),
             hideable: true,
-            hint: 'Subscriptions and contracts, costs and renewal dates',
-            palette: { id: 'nav-contracts', label: 'Go to Contracts', description: 'Subscriptions and contracts, costs and renewal dates', keywords: 'subscription contract renewal cancel notice domain hosting insurance cost reminder', color: '#7C3AED' },
+            hint: 'Contracts, subscriptions and warranties: what runs until when',
+            palette: { id: 'nav-contracts', label: 'Go to Contracts & warranties', description: 'Contracts, subscriptions and warranties: what runs until when', keywords: 'subscription contract renewal cancel notice domain hosting insurance cost reminder warranty warranties guarantee receipt', color: '#7C3AED' },
         },
         // Tools (v1.56.0): helpers of the signed-in person; no workspace needed
         route().has('tools.index') && {

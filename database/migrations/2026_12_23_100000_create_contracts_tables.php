@@ -30,6 +30,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->index(['workspace_id', 'position']);
+            $table->index('created_by');
         });
 
         Schema::create('contract_collection_collaborators', function (Blueprint $table) {
@@ -92,6 +93,9 @@ return new class extends Migration
             $table->index(['workspace_id', 'created_by']);
             // the daily renewals: auto-renewing contracts whose term is over
             $table->index(['auto_renews', 'end_date']);
+            // the hourly reminder run asks for a range of end dates; account deletion looks entries up by creator
+            $table->index('end_date');
+            $table->index('created_by');
             $table->index('document_id');
         });
     }

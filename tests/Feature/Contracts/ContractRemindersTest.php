@@ -132,7 +132,8 @@ class ContractRemindersTest extends ContractsTestCase
             $this->process($moment);
         }
         Notification::assertSentToTimes($this->editor, ContractReminderNotification::class, 1);
-        $this->assertSame(["contract:{$contract->id}:2027-01-14:0"], $this->keys($this->editor));
+        // one key per reminder day of a term
+        $this->assertSame(["contract:{$contract->id}:2027-01-14:2026-12-01"], $this->keys($this->editor));
         $this->assertSame(['2027-01-14', 1], [$contract->fresh()->last_reminder_for->toDateString(), $contract->fresh()->last_reminder_number]);
 
         // the term renews (to 14 Jan 2028): the next one gets its own reminder, a year later
@@ -142,7 +143,7 @@ class ContractRemindersTest extends ContractsTestCase
         Notification::assertSentToTimes($this->editor, ContractReminderNotification::class, 1);
         $this->process('2027-12-01 09:00:00');
         Notification::assertSentToTimes($this->editor, ContractReminderNotification::class, 2);
-        $this->assertSame(["contract:{$contract->id}:2027-01-14:0", "contract:{$contract->id}:2028-01-14:0"], $this->keys($this->editor));
+        $this->assertSame(["contract:{$contract->id}:2027-01-14:2026-12-01", "contract:{$contract->id}:2028-01-14:2027-12-01"], $this->keys($this->editor));
     }
 
     public function test_a_series_comes_one_at_a_time_says_which_one_it_is_and_never_as_a_burst(): void
@@ -189,7 +190,7 @@ class ContractRemindersTest extends ContractsTestCase
         }
         $this->assertCount(4, $this->got($this->editor));
         $id = $warranty->id;
-        $this->assertSame(["contract:{$id}:2027-05-31:0", "contract:{$id}:2027-05-31:1", "contract:{$id}:2027-05-31:3", "contract:{$id}:2027-05-31:4"], $this->keys($this->editor));
+        $this->assertSame(["contract:{$id}:2027-05-31:2027-02-28", "contract:{$id}:2027-05-31:2027-03-03", "contract:{$id}:2027-05-31:2027-03-09", "contract:{$id}:2027-05-31:2027-03-12"], $this->keys($this->editor));
         // the warranty did not renew: it is over
         $this->assertSame(['2027-05-31', 'ended'], [$this->endOf($warranty), $this->page($this->editor)['contracts'][0]['status']]);
     }
@@ -281,7 +282,7 @@ class ContractRemindersTest extends ContractsTestCase
         Notification::assertSentTo($this->editor, ContractReminderNotification::class, fn (ContractReminderNotification $n) => $n->toDatabase($this->editor)['title'] === '“West” ends on 8 Dec 2026.'
             && $n->toDatabase($this->editor)['body'] === null);
         Notification::assertSentToTimes($this->colleague, ContractReminderNotification::class, 1);
-        $this->assertSame([["contract:{$west->id}:2026-12-08:0"], ["contract:{$east->id}:2026-12-08:0"]], [$this->keys($this->editor), $this->keys($this->colleague)]);
+        $this->assertSame([["contract:{$west->id}:2026-12-08:2026-12-01"], ["contract:{$east->id}:2026-12-08:2026-12-01"]], [$this->keys($this->editor), $this->keys($this->colleague)]);
     }
 
     public function test_only_what_still_needs_a_reminder_gets_one(): void
@@ -297,14 +298,8 @@ class ContractRemindersTest extends ContractsTestCase
         $this->warranty($this->editor, null, ['name' => 'Expired warranty', 'end_date' => '2026-12-22', 'reminder_amount' => 1, 'reminder_unit' => 'months']);
         $this->contract($this->editor, null, ['name' => 'Open-ended', 'reminder_amount' => 30, 'reminder_unit' => 'days']);
         $this->contract($this->editor, null, ['name' => 'Stopped', 'reminders_stopped_for' => '2027-01-10', ...$due]);
-        // added by the editor into a collection they cannot open (any more)
-        $this->contract($this->editor, $shared, ['name' => 'Not theirs to see', ...$due]);
-        $nobody = $this->contract($this->editor, $shared, ['name' => 'Nobody', ...$due]);
-        $nobody->forceFill(['created_by' => null])->save();
-        // someone who left the workspace keeps no reminders
-        $gone = $this->contract($this->colleague, $this->collection($this->colleague, 'workspace', 'Office'), ['name' => 'Left', ...$due]);
-        $this->workspace->removeUser($this->colleague);
-        $this->assertSame($this->colleague->id, $gone->fresh()->created_by);
+        // a personal entry whose creator is gone has nobody to remind
+        $this->contract($this->editor, null, ['name' => 'Orphan', ...$due])->forceFill(['created_by' => null])->save();
 
         $this->artisan('app:process-contracts')->expectsOutput('Renewed 0 contract(s), sent 0 contract reminder(s).')->assertSuccessful();
         Notification::assertNothingSent();
@@ -319,6 +314,82 @@ class ContractRemindersTest extends ContractsTestCase
         $this->assertSame(['The warranty for “Bike” ends on 23 Mar 2027.', '“Due” ends on 10 Jan 2027.'], $titles($this->editor));
         $this->assertSame(['“Admin’s” ends on 10 Jan 2027.'], $titles($this->owner));
         Notification::assertCount(3);
+    }
+
+    public function test_a_shared_entry_whose_creator_is_gone_reminds_the_owner_of_its_collection(): void
+    {
+        Notification::fake();
+        $shared = $this->collection($this->owner, 'private', 'Admin only');
+        $due = ['end_date' => '2027-01-10', 'reminder_amount' => 30, 'reminder_unit' => 'days'];
+        // added by the editor into a collection they cannot open (any more)
+        $this->contract($this->editor, $shared, ['name' => 'Not theirs to see', ...$due]);
+        // its creator deleted their account
+        $this->contract($this->editor, $shared, ['name' => 'Nobody', ...$due])->forceFill(['created_by' => null])->save();
+        // its creator left the workspace: their collection went to the owner, the entry keeps their name
+        $gone = $this->contract($this->colleague, $this->collection($this->colleague, 'workspace', 'Office'), ['name' => 'Left', ...$due]);
+        $this->workspace->removeUser($this->colleague);
+        $this->assertSame($this->colleague->id, $gone->fresh()->created_by);
+
+        $this->artisan('app:process-contracts')->expectsOutput('Renewed 0 contract(s), sent 3 contract reminder(s).')->assertSuccessful();
+        Notification::assertNotSentTo($this->editor, ContractReminderNotification::class);
+        Notification::assertNotSentTo($this->colleague, ContractReminderNotification::class);
+        $titles = Notification::sent($this->owner, ContractReminderNotification::class)->map(fn ($n) => $n->toDatabase($this->owner)['title'])->sort()->values()->all();
+        $this->assertSame(['“Left” ends on 10 Jan 2027.', '“Nobody” ends on 10 Jan 2027.', '“Not theirs to see” ends on 10 Jan 2027.'], $titles);
+
+        // and once: the next hours send nothing more
+        $this->process('2026-12-23 15:00:00');
+        $this->process('2026-12-24 09:00:00');
+        Notification::assertCount(3);
+    }
+
+    public function test_a_changed_reminder_reminds_again_and_the_page_starts_counting_anew(): void
+    {
+        Notification::fake();
+        // ends 30 Jun 2027; one reminder three months before: 30 Mar
+        $contract = $this->contract($this->editor, null, ['name' => 'Lease', 'end_date' => '2027-06-30', 'reminder_amount' => 3, 'reminder_unit' => 'months']);
+        $this->process('2027-03-30 09:00:00');
+        Notification::assertSentToTimes($this->editor, ContractReminderNotification::class, 1);
+        $reminders = fn () => $this->page($this->editor)['contracts'][0]['reminders'];
+        $this->assertSame([1, 1, null], [$reminders()['total'], $reminders()['sent'], $reminders()['next_on']]);
+
+        // "remind me again closer to the day": two weeks before → 16 Jun. It is the first of a new series.
+        $this->change($this->editor, $contract, ['reminder_amount' => 2, 'reminder_unit' => 'weeks'])->assertSessionHasNoErrors();
+        $this->assertSame([null, null], [$contract->fresh()->last_reminder_for, $contract->fresh()->last_reminder_number]);
+        $this->assertSame([0, '2027-06-16'], [$reminders()['sent'], $reminders()['next_on']]);
+        $this->process('2027-06-15 09:00:00');
+        Notification::assertSentToTimes($this->editor, ContractReminderNotification::class, 1);
+        $this->process('2027-06-16 09:00:00');
+        Notification::assertSentToTimes($this->editor, ContractReminderNotification::class, 2);
+        $this->assertSame(["contract:{$contract->id}:2027-06-30:2027-03-30", "contract:{$contract->id}:2027-06-30:2027-06-16"], $this->keys($this->editor));
+        $this->assertSame([1, null], [$reminders()['sent'], $reminders()['next_on']]);
+
+        // saving something else changes nothing about what was sent
+        $this->change($this->editor, $contract, ['provider' => 'Landlord'])->assertSessionHasNoErrors();
+        $this->assertSame(1, $contract->fresh()->last_reminder_number);
+        // a corrected notice period moves the day to act and with it every reminder day: 2 weeks before 20 Jun is
+        // 6 Jun — passed, never sent — so it comes now, once
+        $this->change($this->editor, $contract, ['notice_days' => 10])->assertSessionHasNoErrors();
+        $this->process('2027-06-16 10:00:00');
+        $this->process('2027-06-16 11:00:00');
+        Notification::assertSentToTimes($this->editor, ContractReminderNotification::class, 3);
+        $this->assertSame("contract:{$contract->id}:2027-06-30:2027-06-06", last($this->keys($this->editor)));
+    }
+
+    public function test_the_first_reminder_and_the_dates_stay_within_what_can_be_meant(): void
+    {
+        $this->add($this->editor, ['end_date' => '2030-01-01', 'reminder_amount' => 37, 'reminder_unit' => 'months'])
+            ->assertSessionHasErrors(['reminder_amount' => 'The first reminder can be up to 36 months before.']);
+        $this->add($this->editor, ['end_date' => '2030-01-01', 'reminder_amount' => 157, 'reminder_unit' => 'weeks'])->assertSessionHasErrors('reminder_amount');
+        $this->add($this->editor, ['end_date' => '2030-01-01', 'reminder_amount' => 999, 'reminder_unit' => 'days'])->assertSessionHasNoErrors();
+        // against the stored unit when only the number is sent
+        $contract = Contract::query()->latest('id')->first();
+        $this->change($this->editor, $contract, ['reminder_unit' => 'months'])->assertSessionHasErrors('reminder_amount');
+        $this->change($this->editor, $contract, ['reminder_amount' => 36, 'reminder_unit' => 'months'])->assertSessionHasNoErrors();
+        $this->add($this->editor, ['notice_days' => 731])->assertSessionHasErrors('notice_days');
+        // PostgreSQL has no year 0: refused as a mistake, not a server error
+        foreach (['start_date' => '0000-01-01', 'end_date' => '2200-01-01', 'cancelled_at' => '1899-12-31'] as $field => $day) {
+            $this->add($this->editor, [$field => $day])->assertSessionHasErrors($field);
+        }
     }
 
     public function test_reminders_follow_the_persons_notification_choices(): void

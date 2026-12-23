@@ -70,6 +70,11 @@ class ContractController extends Controller
 
         $listed = Contracts::listed($workspace, $user, $filters, $active)->latest('id')->limit(Contracts::LIST_LIMIT + 1)->get();
         $truncated = $listed->count() > Contracts::LIST_LIMIT;
+        if ($truncated) {
+            // more than the list shows: keep the most urgent ones (the order of the list), not the newest
+            $slim = Contracts::listed($workspace, $user, $filters, $active)->get([...Contracts::COST_COLUMNS, 'notice_days', 'name']);
+            $listed = Contract::query()->whereIn('id', Contracts::mostUrgent($slim, $today, Contracts::LIST_LIMIT))->get();
+        }
 
         // the overview is about the open place (all, personal, a collection), whatever the list is filtered by
         $place = Contracts::listed($workspace, $user, ['in' => $in], $active)->get([...Contracts::COST_COLUMNS, 'notice_days']);
@@ -157,8 +162,12 @@ class ContractController extends Controller
         $changes = Arr::except($data, ['collection', 'document']);
         if (array_key_exists('collection', $data)) {
             if ($data['collection'] === null) {
-                // personal means "only its creator": nobody else can make it that
+                // personal means "only its creator": nobody else can make it that — and only someone who may add
+                // entries of their own (a viewer invited to one collection as editor may not)
                 abort_unless($contract->created_by === $request->user()->id, 403);
+                if ($contract->collection_id !== null) {
+                    $this->authorize('create', [ContractCollection::class, $workspace]);
+                }
                 $changes['collection_id'] = null;
             } else {
                 $changes['collection_id'] = $this->target($request, $workspace, $data['collection'])->id;
@@ -168,7 +177,13 @@ class ContractController extends Controller
             $changes['document_id'] = $data['document'] === null ? null : Contracts::linkable($workspace, $request->user(), $data['document'])->id;
         }
         if ($changes !== []) {
-            $contract->update($changes);
+            $contract->fill($changes);
+            // another series (its lead, its rhythm, the notice period it counts from): what was sent of the old one
+            // says nothing about this one. A changed end date is a new term anyway.
+            if ($contract->isDirty(['notice_days', 'reminder_amount', 'reminder_unit', 'reminder_repeat_days', 'reminder_times'])) {
+                $contract->forceFill(['last_reminder_for' => null, 'last_reminder_number' => null]);
+            }
+            $contract->save();
         }
 
         return back()->with('success', $contract->isWarranty() ? 'Warranty saved' : 'Contract saved');

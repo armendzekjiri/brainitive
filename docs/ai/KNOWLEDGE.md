@@ -2874,7 +2874,7 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 
 
 
-### Contracts — subscriptions and contracts (v1.56.0, feat/contracts)
+### Contracts & warranties (v1.56.0, feat/contracts + feat/contracts-warranties)
 - **Built like Documents on purpose:** `ContractCollection` / `ContractCollectionPolicy` / the people routes are the
   documents ones with other names (private | workspace, creator + invited viewer / editor, admins see every
   collection). "Personal" (no collection) is the documents inbox: `created_by` decides, not even admins see it, and only
@@ -2895,8 +2895,19 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
   (there is no "day of month" column); accepted.
 - **Why the command is hourly, not daily:** the reminder day and "from 08:00" are the recipient's own. One run a day
   at a fixed UTC hour would push at 01:00 in New York. Hourly + `REMIND_FROM_HOUR` + the `sent_item_reminders` key
-  `contract:<id>:<end of the term>` = once per term, in the morning. A new term (after a renewal, or after someone
-  corrects the end date) has a new key and gets its own reminder.
+  `contract:<id>:<end of the term>:<day of that reminder>` = each reminder of a series once, in the morning. A new
+  term (after a renewal, or after someone corrects the end date) has new keys and reminds again.
+- **The reminder key holds the reminder's day, not its number in the series.** Someone who was reminded "3 months
+  before" and then changes it to "2 weeks before" has a new series whose first reminder is again number 1: keyed by
+  number it would never be sent. `ContractController::update` also clears `last_reminder_for` / `last_reminder_number`
+  when the notice period or a `reminder_*` field changes, so the page counts the new series from 0.
+- **Who is reminded:** the person who added the entry; when they cannot open it any more (left, deleted, lost the
+  collection), the collection's owner — a hand-over gives collections to the workspace owner. A personal entry
+  without its creator has nobody. The command claims the key first (`insertOrIgnore`), then notifies: two runs side
+  by side send one reminder.
+- **The first reminder is 36 months / 156 weeks / 1095 days before at most, the notice period 730 days**
+  (`Contracts::MAX_REMINDER_LEAD`, `MAX_NOTICE_DAYS`): the hourly run looks as far ahead as the longest lead of the
+  whole installation, so one entry must not be able to make that decades.
 - **A monthly contract with a 30-day notice is "due" the day it renews:** the last day to cancel the *next* term is
   the renewal day, so the run that renews it also sends the next reminder. Correct, if surprising.
 - **The renewal is a query update** (`DB::table('contracts')…where('end_date', <old>)`): no model event (search does
@@ -2904,7 +2915,8 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 - **Costs are per currency, never converted,** and only for contracts that are not `ended`; a one-time payment
   (`cycle_months` null) is in neither sum. A cancelled contract counts until its term is over.
 - **The list is sorted in PHP** (`Contracts::present()`): the order follows derived days (act-by, moved end date), which
-  SQL cannot know. Hence `Contracts::LIST_LIMIT` (500) instead of pagination; the page says when it cuts.
+  SQL cannot know. Hence `Contracts::LIST_LIMIT` (500) instead of pagination; the page says when it cuts, and it cuts
+  by that order (`Contracts::mostUrgent()` over slim rows), never by id: what must be cancelled next week stays.
 - **The linked scan (`document_id`) is checked twice:** `Contracts::linkable()` on write (a document of this workspace
   the user may open, else the same validation error for everything) and `Document::visibleTo` on read
   (`present()` gives `document` only to readers who may open it, `document_hidden: true` otherwise). An editor who

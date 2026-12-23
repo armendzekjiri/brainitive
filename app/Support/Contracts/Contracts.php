@@ -73,6 +73,11 @@ final class Contracts
      *
      * @return array<string, list<mixed>>
      */
+    /** The longest notice period, and the earliest first reminder per unit (three years). */
+    public const MAX_NOTICE_DAYS = 730;
+
+    public const MAX_REMINDER_LEAD = ['days' => 1095, 'weeks' => 156, 'months' => 36];
+
     public static function rules(bool $partial = false): array
     {
         $rules = [
@@ -83,11 +88,12 @@ final class Contracts
             'amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'currency' => ['nullable', 'string', Rule::in(self::CURRENCIES)],
             'cycle_months' => ['nullable', 'integer', Rule::in(Contract::CYCLES)],
-            'start_date' => ['nullable', 'date_format:Y-m-d'],
-            'end_date' => ['nullable', 'date_format:Y-m-d'],
+            // years a database can store and a person can mean (PostgreSQL has no year 0)
+            'start_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before:2200-01-01'],
+            'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before:2200-01-01'],
             'auto_renews' => ['boolean'],
-            'notice_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
-            'cancelled_at' => ['nullable', 'date_format:Y-m-d'],
+            'notice_days' => ['nullable', 'integer', 'min:0', 'max:'.self::MAX_NOTICE_DAYS],
+            'cancelled_at' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:1900-01-01', 'before:2200-01-01'],
             // a link people click: web addresses only, never javascript: or data:
             'url' => ['nullable', 'string', 'max:2000', 'url:http,https'],
             'payment_method' => ['nullable', 'string', 'max:80'],
@@ -131,6 +137,16 @@ final class Contracts
             'cycle_months.in' => 'Choose a billing cycle from the list.',
             'reminder_unit.in' => 'Choose days, weeks or months.',
         ]);
+        // the first reminder comes three years before at most (the hourly command looks that far ahead for everyone)
+        $validator->after(function ($validator) use ($contract) {
+            $data = $validator->getData();
+            $amount = array_key_exists('reminder_amount', $data) ? $data['reminder_amount'] : $contract?->reminder_amount;
+            $unit = (array_key_exists('reminder_unit', $data) ? $data['reminder_unit'] : $contract?->reminder_unit) ?? 'days';
+            $most = self::MAX_REMINDER_LEAD[$unit] ?? null;
+            if (! $validator->errors()->hasAny(['reminder_amount', 'reminder_unit']) && is_numeric($amount) && $most !== null && (int) $amount > $most) {
+                $validator->errors()->add('reminder_amount', "The first reminder can be up to {$most} {$unit} before.");
+            }
+        });
         // the term cannot end before it started: against the stored day when only one of them is sent
         $validator->after(function ($validator) use ($contract) {
             if ($validator->errors()->hasAny(['start_date', 'end_date'])) {
@@ -320,6 +336,21 @@ final class Contracts
         return $rows;
     }
 
+    /**
+     * The ids of the first `$limit` entries in the order of the list, from rows that carry only what the order
+     * needs (COST_COLUMNS, notice_days, name): for a place with more entries than the list shows.
+     *
+     * @param  EloquentCollection<int, Contract>  $slim
+     * @return list<int>
+     */
+    public static function mostUrgent(EloquentCollection $slim, string $today, int $limit): array
+    {
+        $rows = $slim->map(fn (Contract $contract) => [...ContractTerms::of($contract, $today)->toArray(), 'id' => $contract->id, 'name' => (string) $contract->name])->all();
+        usort($rows, self::order(...));
+
+        return array_column(array_slice($rows, 0, $limit), 'id');
+    }
+
     /** @param  array<string, mixed>  $a  @param  array<string, mixed>  $b */
     private static function order(array $a, array $b): int
     {
@@ -349,11 +380,12 @@ final class Contracts
         $today = ContractTerms::todayFor($user);
         $due = Contract::query()->where('workspace_id', $workspace->id)->visibleTo($user)
             ->whereNotNull('end_date')
-            ->get()
+            // only what decides it; the few that need attention are then loaded in full
+            ->get([...self::COST_COLUMNS, 'notice_days'])
             ->filter(fn (Contract $contract) => ContractTerms::of($contract, $today)->needsAttention($days))
-            ->values();
+            ->pluck('id');
 
-        return collect(self::present($due, $user, $workspace, $today))->sortBy([['act_by', 'asc'], ['name', 'asc']])->values();
+        return collect(self::present(Contract::query()->whereIn('id', $due)->get(), $user, $workspace, $today))->sortBy([['act_by', 'asc'], ['name', 'asc']])->values();
     }
 
     /**

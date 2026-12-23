@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react';
 import { router, useForm } from '@inertiajs/react';
 import { BellOff, BellRing, ExternalLink, FileCheck2, Lock } from 'lucide-react';
 import { toast } from 'sonner';
@@ -107,7 +107,8 @@ export function ContractDialog({ open, onOpenChange, workspace, contract, kind: 
         reminder_amount: text(contract?.reminder_amount ?? reminderDefaults.reminder_amount),
         reminder_unit: contract?.reminder_unit ?? reminderDefaults.reminder_unit,
         reminder_times: text(contract && contract.reminder_amount !== null ? contract.reminder_times : reminderDefaults.reminder_times),
-        reminder_repeat_days: text(contract && contract.reminder_amount !== null ? contract.reminder_repeat_days : reminderDefaults.reminder_repeat_days),
+        // a single reminder has no rhythm stored: offer the default one, for when "how many" is raised
+        reminder_repeat_days: text(contract?.reminder_repeat_days ?? reminderDefaults.reminder_repeat_days),
         reference: text(contract?.reference),
         url: text(contract?.url),
         payment_method: text(contract?.payment_method),
@@ -137,6 +138,15 @@ export function ContractDialog({ open, onOpenChange, workspace, contract, kind: 
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, contract?.uuid, kind]);
 
+    // a visit while the dialog is open (a save with a mistake, stopping the reminders) cancels that request:
+    // ask again when the visit is over and the documents are still missing
+    useEffect(() => {
+        if (!open || readOnly || documentChoices !== undefined) return;
+        return router.on('finish', (event) => {
+            if (!event.detail.visit.async) router.reload({ only: ['documentChoices'] });
+        });
+    }, [open, readOnly, documentChoices]);
+
     // where it may live: collections the reader adds to; "personal" only for the one who added it
     const targets = collections.filter((c) => c.access !== 'viewer' || c.uuid === contract?.collection?.uuid);
     const offerPersonal = contract ? contract.can.personal : canPersonal;
@@ -157,6 +167,19 @@ export function ContractDialog({ open, onOpenChange, workspace, contract, kind: 
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        // a reminder that is switched on needs its numbers: an empty box would silently switch it off, or make
+        // "5 times" one time
+        if (data.remind) {
+            const missing: Record<string, string> = {};
+            if (data.reminder_amount.trim() === '') missing.reminder_amount = 'Say how long before the first reminder comes.';
+            if (Number(data.reminder_times) > 1 && data.reminder_repeat_days.trim() === '') missing.reminder_repeat_days = 'Say every how many days the reminders repeat.';
+            if (Object.keys(missing).length > 0) {
+                form.clearErrors();
+                form.setError(missing as Record<keyof Fields, string>);
+                toast.error('Check the marked fields.');
+                return;
+            }
+        }
         const orNull = (value: string) => (value.trim() === '' ? null : value.trim());
         const number = (value: string) => (value.trim() === '' ? null : Number(value));
         form.transform((fields) => ({
@@ -447,10 +470,14 @@ export function ContractDialog({ open, onOpenChange, workspace, contract, kind: 
 /** What the reminders of the running term are doing, and the button that stops them (or switches them on again). */
 function ReminderState({ contract, workspace, today }: { contract: ContractSummary; workspace: { slug: string }; today: string }) {
     const reminders = contract.reminders;
+    // the two buttons share one place: a second click must not land on the other one while the first is on its way
+    const [busy, setBusy] = useState(false);
     if (!reminders) return null;
     const act = (name: 'contracts.reminders.stop' | 'contracts.reminders.resume') => router.post(route(name, [workspace.slug, contract.uuid]), {}, {
         preserveScroll: true,
         preserveState: true,
+        onStart: () => setBusy(true),
+        onFinish: () => setBusy(false),
         onSuccess: (page) => toastFlash(page),
         onError: (errors) => toastErrors(errors, 'That did not work. Try again.'),
     });
@@ -463,8 +490,8 @@ function ReminderState({ contract, workspace, today }: { contract: ContractSumma
                 {reminders.stopped ? <BellOff className="size-4 shrink-0 text-muted-foreground" /> : <BellRing className="size-4 shrink-0 text-muted-foreground" />}
                 <span>Reminders: {reminderState(reminders, today)}</span>
             </span>
-            {canStop && <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => act('contracts.reminders.stop')}>Stop reminding me</Button>}
-            {contract.can.stop && reminders.stopped && <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => act('contracts.reminders.resume')}>Remind me again</Button>}
+            {canStop && <Button type="button" size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => act('contracts.reminders.stop')}>Stop reminding me</Button>}
+            {contract.can.stop && reminders.stopped && <Button type="button" size="sm" variant="outline" className="h-8" disabled={busy} onClick={() => act('contracts.reminders.resume')}>Remind me again</Button>}
         </div>
     );
 }
@@ -478,8 +505,9 @@ function ContractDetails({ contract, workspace, today }: { contract: ContractSum
     const rows: [string, ReactNode][] = [
         ['Collection', contract.collection ? contract.collection.name : 'Personal'],
         [words.start, day(contract.start_date)],
-        [warranty ? words.end : contract.auto_renews && contract.status === 'active' ? 'Renews on' : 'Ends on', day(contract.end_date)],
-        ['Cancel by', !warranty && contract.act_by && (contract.notice_days ?? 0) > 0 ? day(contract.act_by) : null],
+        [warranty ? words.end : contract.status === 'ended' ? 'Ended on' : contract.auto_renews && contract.status === 'active' ? 'Renews on' : 'Ends on', day(contract.end_date)],
+        // only while that day is still ahead: a passed one is no advice
+        ['Cancel by', !warranty && contract.act_by && (contract.notice_days ?? 0) > 0 && (contract.days_to_act ?? -1) >= 0 ? day(contract.act_by) : null],
         ['Notice period', contract.notice_days !== null ? `${contract.notice_days} ${contract.notice_days === 1 ? 'day' : 'days'}` : null],
         ['Cancelled on', day(contract.cancelled_at)],
         [warranty ? 'Price' : 'Cost', costLabel(contract)],
@@ -496,7 +524,8 @@ function ContractDetails({ contract, workspace, today }: { contract: ContractSum
                 <div className="flex items-start gap-3">
                     <KindGlyph kind={contract.kind} color={contract.collection?.color} />
                     <div className="min-w-0">
-                        <DialogTitle className="truncate">{contract.name}</DialogTitle>
+                        {/* in full: this is the only place someone who may only read it sees the whole name */}
+                        <DialogTitle className="break-words">{contract.name}</DialogTitle>
                         <DialogDescription>{contract.provider ?? (warranty ? 'Warranty' : 'Contract')}</DialogDescription>
                     </div>
                 </div>

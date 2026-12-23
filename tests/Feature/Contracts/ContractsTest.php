@@ -7,6 +7,7 @@ use App\Models\ContractCollection;
 use App\Models\Document;
 use App\Models\DocumentCollection;
 use App\Support\Admin\UserDeletion;
+use App\Support\Contracts\Contracts;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /** Contracts (v1.56.0): adding and changing them, who sees what, collections and their people, the list. */
@@ -302,6 +303,28 @@ class ContractsTest extends ContractsTestCase
         // and back to personal, by the person who added it
         $this->change($this->editor, $contract, ['collection' => null])->assertSessionHasNoErrors();
         $this->assertNull($contract->fresh()->collection_id);
+
+        // a workspace viewer invited as editor to one collection adds there, but has no entries of their own
+        $private->collaborators()->attach($this->viewer->id, ['role' => 'editor']);
+        $this->add($this->viewer, ['name' => 'Via the collection'], $private)->assertSessionHasNoErrors();
+        $theirs = Contract::where('name', 'Via the collection')->firstOrFail();
+        $this->change($this->viewer, $theirs, ['collection' => null])->assertForbidden();
+        $this->assertSame($private->id, $theirs->fresh()->collection_id);
+    }
+
+    public function test_a_long_list_keeps_what_is_most_urgent_not_what_is_newest(): void
+    {
+        // the oldest entry is the one to cancel next week; the newer ones are far away, open-ended or over
+        $urgent = $this->contract($this->editor, null, ['name' => 'Cancel me', 'end_date' => '2026-12-30']);
+        $later = $this->contract($this->editor, null, ['name' => 'Later', 'end_date' => '2027-06-30']);
+        $open = $this->contract($this->editor, null, ['name' => 'Open-ended']);
+        $over = $this->contract($this->editor, null, ['name' => 'Over', 'end_date' => '2026-01-31']);
+
+        $slim = Contract::query()->where('workspace_id', $this->workspace->id)->get([...Contracts::COST_COLUMNS, 'notice_days', 'name']);
+        $this->assertSame([$urgent->id, $later->id], Contracts::mostUrgent($slim, '2026-12-23', 2));
+        $this->assertSame([$urgent->id, $later->id, $open->id, $over->id], Contracts::mostUrgent($slim, '2026-12-23', 10));
+        // the same order as the page
+        $this->assertSame(['Cancel me', 'Later', 'Open-ended', 'Over'], array_column($this->page($this->editor)['contracts'], 'name'));
     }
 
     public function test_the_scanned_contract_is_a_document_the_person_can_open(): void

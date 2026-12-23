@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Contract;
+use App\Models\User;
 use App\Notifications\ContractReminderNotification;
 use App\Support\Contracts\Contracts;
 use App\Support\Contracts\ContractTerms;
@@ -71,46 +72,76 @@ class ProcessContracts extends Command
 
     private function remind(): int
     {
-        $due = fn () => Contract::query()->whereNotNull('reminder_amount')->whereNotNull('end_date')->whereNotNull('created_by');
-        // the earliest a first reminder can come before the end of a term, in days, over all entries (a month: 31 at most)
+        $due = fn () => Contract::query()->whereNotNull('reminder_amount')->whereNotNull('end_date');
+        // the earliest a first reminder can come before the end of a term, in days, over all entries (a month: 31
+        // at most). Validation caps both parts (Contracts::rules), so one entry cannot widen this to decades.
         $horizon = (int) $due()->max(DB::raw("coalesce(notice_days, 0) + reminder_amount * (case reminder_unit when 'months' then 31 when 'weeks' then 7 else 1 end)"));
 
         $sent = 0;
         $due()
             // ±1 day covers every time zone; a term that is over needs no reminder
             ->whereBetween('end_date', [now()->subDay()->toDateString(), now()->addDays($horizon + 1)->toDateString()])
-            ->with(['creator', 'workspace', 'collection.workspace'])
+            ->with(['creator', 'workspace', 'collection.workspace', 'collection.creator'])
             ->lazyById(200)
             ->each(function (Contract $contract) use (&$sent) {
-                $user = $contract->creator;
-                $workspace = $contract->workspace;
-                if (! $user || ! $workspace) {
+                if (! $contract->workspace) {
                     return;
                 }
-                $localNow = now($user->localTimezone());
-                $terms = ContractTerms::of($contract, $localNow);
-                // the latest reminder whose day has come: one per run, whatever was missed before it
-                $n = $terms->reminderDue();
-                if ($n === null || $localNow->hour < self::REMIND_FROM_HOUR) {
-                    return;
-                }
-                // the name goes out in the notification: only to someone who can still open the entry
-                if (! $user->can('view', $contract)) {
-                    return;
-                }
-                $term = $terms->endDate()->toDateString();
-                $key = "contract:{$contract->id}:{$term}:{$n}";
-                if (DB::table('sent_item_reminders')->where('user_id', $user->id)->where('reminder_key', $key)->exists()) {
-                    return;
-                }
+                foreach ($this->recipients($contract) as $user) {
+                    $outcome = $this->remindOne($contract, $user);
+                    if ($outcome === null) {
+                        continue; // this person cannot open it: the next one in line
+                    }
+                    $sent += $outcome;
 
-                $user->notify(new ContractReminderNotification($contract, $workspace, $terms->headline(), Contracts::costLine($contract), $n + 1, count($terms->reminderDays())));
-                DB::table('sent_item_reminders')->insertOrIgnore(['user_id' => $user->id, 'reminder_key' => $key, 'created_at' => now()]);
-                // what the page says ("Reminder 2 of 5 sent"): a query update, the entry itself did not change
-                DB::table('contracts')->where('id', $contract->id)->update(['last_reminder_for' => $term, 'last_reminder_number' => $n + 1]);
-                $sent++;
+                    return;
+                }
             });
 
         return $sent;
+    }
+
+    /**
+     * Who is reminded, in order: the person who added the entry; when they are gone (left the workspace, deleted
+     * their account, lost the collection), the collection's owner — a hand-over gives collections to the workspace
+     * owner, so a shared entry is never left without anyone to remind.
+     *
+     * @return list<User>
+     */
+    private function recipients(Contract $contract): array
+    {
+        $people = array_filter([$contract->creator, $contract->collection?->creator]);
+
+        return array_values(array_unique($people, SORT_REGULAR));
+    }
+
+    /** null: this person may not open the entry. Else how many reminders went out (0 or 1). */
+    private function remindOne(Contract $contract, User $user): ?int
+    {
+        $localNow = now($user->localTimezone());
+        $terms = ContractTerms::of($contract, $localNow);
+        // the latest reminder whose day has come: one per run, whatever was missed before it
+        $n = $terms->reminderDue();
+        // cheap answers first — this runs every hour for every entry inside its reminder window
+        if ($n === null || $localNow->hour < self::REMIND_FROM_HOUR || $terms->lastReminderNumber() >= $n + 1) {
+            return 0;
+        }
+        // the name goes out in the notification: only to someone who can still open the entry
+        if (! $user->can('view', $contract)) {
+            return null;
+        }
+        $term = $terms->endDate()->toDateString();
+        // by the reminder's day, not its place in the series: a series that was changed (another lead, another
+        // notice period) has other days, and those remind again
+        $key = "contract:{$contract->id}:{$term}:".$terms->reminderDays()[$n]->toDateString();
+        // claim it first: two runs side by side send one reminder, not two
+        $claimed = DB::table('sent_item_reminders')->insertOrIgnore(['user_id' => $user->id, 'reminder_key' => $key, 'created_at' => now()]) > 0;
+        if ($claimed) {
+            $user->notify(new ContractReminderNotification($contract, $contract->workspace, $terms->headline(), Contracts::costLine($contract), $n + 1, count($terms->reminderDays())));
+        }
+        // what the page says ("Reminder 2 of 5 sent"): a query update, the entry itself did not change
+        DB::table('contracts')->where('id', $contract->id)->update(['last_reminder_for' => $term, 'last_reminder_number' => $n + 1]);
+
+        return $claimed ? 1 : 0;
     }
 }

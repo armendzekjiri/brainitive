@@ -59,6 +59,10 @@ export default function ContractsIndex({ workspace, filters, today, contracts, t
     const manages = active?.access === 'manager';
 
     const [query, setQuery] = useState(filters.q);
+    // the documents for the dialog's picker come once, on request; every later visit answers without them
+    const choices = useRef(documentChoices);
+    if (documentChoices !== undefined) choices.current = documentChoices;
+    const [creating, setCreating] = useState(false);
     /** Below the `lg` breakpoint collections and the kind filter are folded away, so the list comes first. */
     const [railOpen, setRailOpen] = useState(false);
     /** The open entry is named by its uuid and read from the page's props, so the dialog follows what the server answers (reminders stopped, …); `snapshot` is what it was when it is no longer listed. */
@@ -151,7 +155,10 @@ export default function ContractsIndex({ workspace, filters, today, contracts, t
     };
 
     const createSuggested = (suggestion: (typeof COLLECTION_SUGGESTIONS)[number]) => {
+        if (creating) return; // a double click would make the collection twice
         router.post(route('contracts.collections.store', workspace.slug), { name: suggestion.name, visibility: suggestion.visibility, color: suggestion.color }, {
+            onStart: () => setCreating(true),
+            onFinish: () => setCreating(false),
             onSuccess: (page) => toastFlash(page, 'Collection created'),
             onError: (errors) => toastErrors(errors, 'The collection could not be created.'),
         });
@@ -421,6 +428,8 @@ export default function ContractsIndex({ workspace, filters, today, contracts, t
                                                         <span className="truncate text-[15px] font-medium text-foreground">{contract.name}</span>
                                                         {contract.document && <FileCheck2 className="size-3.5 shrink-0 text-muted-foreground" aria-label={contract.kind === 'warranty' ? 'Has a receipt' : 'Has a scanned contract'} />}
                                                     </span>
+                                                    {/* on a phone the chip sits under the name: beside it, it would leave the name a few letters */}
+                                                    <NextStepChip contract={contract} today={today} className="mt-1 sm:hidden" />
                                                     <span className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
                                                         <span className="truncate">{contract.provider ?? KINDS[contract.kind].label}</span>
                                                         {filters.in === '' && (
@@ -433,9 +442,8 @@ export default function ContractsIndex({ workspace, filters, today, contracts, t
                                                         )}
                                                     </span>
                                                 </span>
-                                                {/* one chip: beside the cost on wide screens, above it on a phone */}
-                                                <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-4">
-                                                    <NextStepChip contract={contract} today={today} />
+                                                <span className="flex shrink-0 items-center gap-4">
+                                                    <NextStepChip contract={contract} today={today} className="hidden sm:inline-flex" />
                                                     <span className="text-right sm:w-32">
                                                         <span className="block text-sm font-medium tabular-nums text-foreground">{cost ?? <span className="font-normal text-muted-foreground">{contract.kind === 'warranty' ? 'No price given' : 'No cost given'}</span>}</span>
                                                         {contract.yearly_cost !== null && cycle && cycle.value !== 12 && (
@@ -494,7 +502,7 @@ export default function ContractsIndex({ workspace, filters, today, contracts, t
                 defaultCollection={active && can.add ? active.uuid : null}
                 canPersonal={can.create}
                 today={today}
-                documentChoices={documentChoices}
+                documentChoices={choices.current}
             />
             <CollectionDialog open={collectionDialog.open} onOpenChange={(open) => setCollectionDialog((current) => ({ ...current, open }))} workspace={workspace} collection={collectionDialog.edit} kind={CONTRACT_COLLECTIONS} />
             {active && manages && people && members && (
