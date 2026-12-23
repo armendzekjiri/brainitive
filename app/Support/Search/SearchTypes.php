@@ -28,9 +28,22 @@ final class SearchTypes
 
     public const CAPTURE = 'capture';
 
+    /** A document of the paperless archive (v1.56.0). */
+    public const DOCUMENT = 'document';
+
+    /** A contract or subscription (v1.56.0). */
+    public const CONTRACT = 'contract';
+
     public const ATTACHMENT = 'attachment';
 
     public const TICKET_ATTACHMENT = 'ticket_attachment';
+
+    /**
+     * Types only the web app shows so far. The mobile / desktop API, the MCP connector and the browser extension
+     * never return them: nothing there can open a document yet, and what was read from someone's private scans
+     * must not reach an AI assistant as a side effect of a new module.
+     */
+    public const WEB_ONLY = [self::DOCUMENT, self::CONTRACT];
 
     /** Content of a project: visible to people who can open the project. */
     public const PROJECT_TYPES = [self::ITEM, self::COMMENT, self::PAGE, self::TICKET, self::PLAN, self::TASK, self::ATTACHMENT, self::TICKET_ATTACHMENT];
@@ -46,6 +59,8 @@ final class SearchTypes
         'snippets' => ['Snippets', [self::SNIPPET]],
         'bookmarks' => ['Bookmarks', [self::BOOKMARK]],
         'captures' => ['Captures', [self::CAPTURE]],
+        'documents' => ['Documents', [self::DOCUMENT]],
+        'contracts' => ['Contracts', [self::CONTRACT]],
         'files' => ['Files', [self::ATTACHMENT, self::TICKET_ATTACHMENT]],
     ];
 
@@ -53,6 +68,12 @@ final class SearchTypes
     public const STATUS_TYPES = [self::ITEM, self::TICKET, self::TASK, self::CAPTURE];
 
     public const ASSIGNEE_TYPES = [self::ITEM, self::TICKET, self::TASK];
+
+    /** @return list<string> the group keys clients outside the web app may filter by */
+    public static function externalGroups(): array
+    {
+        return array_values(array_filter(array_keys(self::GROUPS), fn (string $group) => array_diff(self::GROUPS[$group][1], self::WEB_ONLY) !== []));
+    }
 
     /** @return list<string> */
     public static function all(): array

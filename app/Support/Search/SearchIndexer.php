@@ -7,6 +7,8 @@ use App\Support\Search\Sources\AttachmentSource;
 use App\Support\Search\Sources\BookmarkSource;
 use App\Support\Search\Sources\CaptureSource;
 use App\Support\Search\Sources\CommentSource;
+use App\Support\Search\Sources\ContractSource;
+use App\Support\Search\Sources\DocumentSource;
 use App\Support\Search\Sources\ItemSource;
 use App\Support\Search\Sources\PageSource;
 use App\Support\Search\Sources\PlanSource;
@@ -60,6 +62,7 @@ class SearchIndexer
         return $this->sources ??= collect([
             new ItemSource, new CommentSource, new PageSource, new TicketSource, new PlanSource, new TaskSource,
             new SnippetSource, new BookmarkSource, new CaptureSource, new AttachmentSource, new TicketAttachmentSource,
+            new DocumentSource, new ContractSource,
         ])->keyBy(fn (SearchSource $source) => $source->type())->all();
     }
 

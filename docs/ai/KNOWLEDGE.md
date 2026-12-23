@@ -2772,6 +2772,179 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 - Priorities and labels are per project: the dropdowns group them by slug / lower-case name across projects. List
   tasks have neither (a priority or label filter hides them; "No priority" matches them). My Day ignores the filters.
 
+### Documents — the paperless archive (v1.56.0, feat/documents)
+- **Name:** the module is "Documents" (files: scans, PDFs). Written docs are "Pages". Search has both groups ("Docs" =
+  pages, "Documents" = files); keep new copy clear about which one is meant.
+- **Private means the `local` disk.** Everything else the app stores (attachments, icons, editor uploads) is on the
+  public disk and reachable by URL. Documents are not: `documents/<workspace id>/…` under `storage/app/private`. The
+  `local` disk has `serve => true`, so Laravel registers `/storage/{path}` for it — but only for **signed** links
+  (`Storage::temporaryUrl`), which nothing creates for documents: a plain `/storage/documents/…` answers 403.
+- **`UploadedFile::fake()` reports the type of its name, not its content.** A test that needs content detection
+  (a PDF named `.jpg`, HTML named `.pdf`) must use a real temp file (`DocumentsTestCase::fileWith()`).
+- **Reading text is optional and external.** `TextReader` runs `pdftotext` / `pdftoppm` / `tesseract` through
+  `Process` with array commands (no shell). Missing programs → `text_status = unavailable`, never an error. Tests set
+  `config('documents.tools')` to the list of "installed" programs and fake `Process`; CI has none of the programs, so
+  **e2e journeys must never depend on a document's text**. `Process::fake()` keeps what earlier fakes recorded in the
+  same test: `assertNothingRan()` needs its own test.
+- **A PDF "has text" from 25 letters / digits** in `pdftotext`'s output; below that it is treated as a scan and goes
+  to OCR. `pdftotext` ends every page with a form feed — that is the page count.
+- **The job copies the file out of the disk first** (`readStream` → temp file), so it works on any disk driver. The
+  copy and the rendered pages live in the **system's** temp folder (`TextReader::TEMP_PREFIX`, mode 0600 / 0700) and
+  are removed in `finally` — a worker killed mid-read (seen when the e2e server stops) leaves copies of private files
+  behind, and there nothing of ours has to prune them.
+- **One reader per document** (`WithoutOverlapping`, dropped not released): OCR of a long scan outlasts the queue's
+  `retry_after` (90 s), and a second pickup must not run beside the first. A program that times out or cannot start
+  is a failed read (`TextReader::run` catches everything); when every page fails in tesseract the status is `failed`,
+  not `empty`; a re-read that gets nowhere keeps the text read before.
+- **On a sync queue the job runs after the response** (`Documents::readText`, like `UserDeletion`'s Apple revoke):
+  an upload never waits for OCR. In PHPUnit (console) it runs inline.
+- **Scans:** the browser shrinks each photo to a JPEG (≤ 2200 px, EXIF rotation applied by `createImageBitmap`) and the
+  server only wraps the JPEG bytes into a PDF (`ScanPdf`, DCTDecode, no library, no re-encoding). `capture="environment"`
+  opens the camera on phones; desktop browsers show the file dialog. PHP's default `max_file_uploads` is 20, hence
+  20 pages per scan (`documents.scan.max_pages`).
+- **Inbox ownership is `created_by`.** That is why a document can go back to the inbox only by its uploader, why
+  `handOver()` changes `created_by` of inbox documents only (filed ones keep their uploader's name), and why deleting
+  a collection deletes its documents instead of "moving them to someone's inbox".
+- **Tags change no model of the document:** `Documents::syncTags` touches the document so the search observer
+  re-indexes it; renaming / deleting a tag touches the search entries of its documents (`DocumentTagController`).
+- **Visibility needs no re-index:** the index stores the collection id; who may open which collection is read at
+  query time (`SearchViewer::documentCollectionIds`), so sharing changes apply at once.
+- **Rows can vanish without model events:** deleting an account takes its own workspaces along by cascade
+  (`workspaces.owner_id`), and `e2e:prune` hard-deletes test users. `Document::deleted` never runs then, so both call
+  `Documents::forgetWorkspaces()` afterwards (removes `documents/<workspace id>/` of workspaces that no longer
+  exist). A future purge of soft-deleted workspaces must do the same.
+- **`search_entries.owner_id` is deleted with the account.** A source must set `ownerId` only where the owner decides
+  visibility (a document in an inbox); set on filed documents it removed them from search when their uploader left.
+- **Web only for now:** `SearchTypes::WEB_ONLY` keeps documents out of the App API, the MCP `search` tool and the
+  extension (`SearchService::queryFrom(..., web: true)` is what the web's own search passes; `SearchQuery::withoutTypes`
+  applies it in SQL, so counts agree), and `SidebarPreferences::NAV_WEB_ONLY` keeps the entry out of the apps'
+  navigation. The apps cannot open a document yet, and OCR text of private scans must not reach an AI assistant as a
+  side effect. Lifting it = remove the type from `WEB_ONLY`, add `document` to `FetchTool`, regenerate the OpenAPI spec.
+- **No LIKE over `documents.text`.** The review measured 2.2 s for 6,000 documents. The list's search box matches
+  title, sender, file name, notes and tags with LIKE and takes content matches from the search index
+  (`Documents::contentMatches`, top 50). Lists select `Document::LIST_COLUMNS` (never `text`); `visibleTo` limits its
+  collection subquery to the user's workspaces (else it scans every collection of the installation).
+- **Tag identity is the slug**, and `DocumentTag::slugOf` must be deterministic: names without Latin letters (請求書,
+  emoji) or with symbols that matter ("C++" vs "C#") get a hash suffix from the name. A random fallback created the
+  "same" tag again on every save. Tags are created with `firstOrCreate` (two saves at once).
+- **Uuid route keys need a guard on PostgreSQL:** `Document` / `DocumentCollection::resolveRouteBinding` return null for
+  anything that is not a uuid (a native uuid column answers 22P02 → 500 otherwise); `DocumentTag` the same for non-digits.
+- **PHP drops uploaded files beyond `max_file_uploads` (default 20) before validation.** Scans send their page
+  `count` and the server refuses a mismatch; uploads are sent one request per file.
+- **Inline PDF preview** is the browser's own viewer in an `<iframe>`; where `navigator.pdfViewerEnabled` is false
+  (phones, headless Chromium) the page shows "Open the PDF" instead.
+
+### Filters and the dashboard (v1.56.0, feat/dashboard)
+- **Why automation conditions were not reused for filters:** `AutomationConditions` tests one issue in PHP and its
+  catalog is per project. A filter runs over every project of a workspace and must be one SQL query (pages,
+  counts and charts from the same query; visibility in the query). The two share nothing but the idea.
+- **Status categories in SQL:** done = `board_columns.is_done_column`; to do = the board's first column by
+  position (`position = (select min(position) … same board)`) and not done; in progress = the rest. The same rule
+  as `statusCategory()` in `ItemPrimitives.tsx`; `IssueRows` computes it for the rows it shows.
+- **Names are resolved inside the reader's projects only**, case-insensitively, and may match in several projects
+  (every board has a "Done"; "High" exists per project): a name resolves to *all* ids with that name. A name that
+  resolves to nothing matches nothing and becomes a warning — a saved filter must keep running after a label was
+  renamed. A project the reader cannot open "does not exist" for the language.
+- **`-7d` means two things on purpose:** for a date column (`due`, `start`) it is a day ("due within a week"),
+  for a timestamp (`created`, `updated`, `resolved`) a moment 7 × 24 h ago. A plain day against a timestamp means
+  that whole day in the reader's time zone (`User::localTimezone()`).
+- **`ORDER BY priority DESC` = most important first:** `item_priorities.order` counts up from the most important,
+  so the sort expression is its negative. Empty values always sort last (`ORDER BY (expr) IS NULL, expr`).
+- **Parser positions are characters, not bytes** (`mb_strlen` of the consumed prefix): the page marks the place in
+  a query that may contain umlauts.
+- **The builder must not be overwritten while it is edited:** the server sends the parsed rows back after every
+  search; `Filters/Index.tsx` takes them only when the query did not come from the builder (`fromBuilder`), and
+  takes a new `query` prop only when it is not the answer to its own request (`asked`). The same two guards as the
+  Documents search box.
+- **A dashboard is saved as a whole** (one JSON list per person and workspace). Two tabs, or two parallel e2e
+  tests as the same user in the same workspace, overwrite each other: every dashboard journey makes its own
+  workspace. A widget's data endpoint reads the *stored* layout, so a new widget is saved before it is shown.
+- **Widgets never trust their settings:** `normalize()` runs on every read as well as every write, so a project
+  the person lost access to, a deleted board or a filter made private again becomes `null`, and the widget
+  answers `setup` ("Choose a filter in the settings."). A stored filter that no longer parses answers `error`.
+- **Chart.js needs real colour values:** a canvas cannot read `hsl(var(--border))`. `useVizColors()` resolves each
+  `.viz-root` role through a hidden probe element and re-reads when the theme changes.
+- **Dialogs that can get tall** (the widget catalog) set their max height inline and scroll an inner region
+  (`flex flex-col` + `min-h-0 flex-1 overflow-y-auto`): a popup taller than the window was reported with the
+  `max-h-[..vh] overflow-y-auto` pattern on the dialog itself.
+- **`/dashboard`** (route `dashboard`, where sign-in and the logo lead) now redirects to `dashboard.show` of the
+  workspace in the session's `last_sidebar_workspace_slug`, else the first by name, else `workspaces.index`.
+- **Drag and drop is the browser's own** (HTML5 `draggable` on the handle, as on the boards): no drag library.
+  Resizing is pointer events on the right edge, snapped to twelfths; both have keyboard alternatives.
+
+
+
+### The sidebar's middle scrolls as one on short windows (v1.56.0)
+- The main list grew to 17 rows (Dashboard, Filters, Documents, Contracts, Tools). It does not shrink, so on a
+  720px-high window the project's part (boards, "Add content") had no height left — four backlinks e2e journeys
+  could not click "Add content" (the e2e viewport is 1280×720). `AppLayout`: the main list, the project switcher and
+  the project's content sit in one `overflow-y-auto` column, and the project's content keeps `min-h-[15rem]`. Tall
+  windows behave as before (the list stands still, the project's content scrolls below it). Adding a main entry:
+  look at the sidebar at 720px height.
+
+### Contracts & warranties (v1.56.0, feat/contracts + feat/contracts-warranties)
+- **Built like Documents on purpose:** `ContractCollection` / `ContractCollectionPolicy` / the people routes are the
+  documents ones with other names (private | workspace, creator + invited viewer / editor, admins see every
+  collection). "Personal" (no collection) is the documents inbox: `created_by` decides, not even admins see it, and only
+  the creator can move a contract back there. Change a rule in one module → check the other.
+- **Everything derived comes from `ContractTerms`.** Status, the end of the running term, the act-by day, the reminder
+  day and the cost per month / year are never computed in a controller, a query or the frontend (`nextStep()` in
+  `components/contracts/shared.tsx` only *words* `status` / `days_to_act` / `days_to_end`). A new place that needs
+  them calls `ContractTerms::of($contract, $today)`; dashboard widgets call `Contracts::upcoming()` /
+  `Contracts::costSummary()`.
+- **"Today" is a calendar day in a person's time zone** (`ContractTerms::todayFor($user)`), never `now()->toDateString()`
+  (UTC): the viewer's on the page, the creator's in `app:process-contracts`. A contract that ends on the 31st is
+  running on the 31st and ended on the 1st — at 23:30 UTC that is "ended" in Berlin and "last day" in New York
+  (`ContractTermsTest::test_today_is_the_calendar_day_where_the_person_is`).
+- **An auto-renewing contract never shows a past date.** `ContractTerms::endDate()` moves the stored `end_date`
+  forward by whole cycles when it has passed, so the page is right even if the command did not run; the command only
+  *stores* that day. Both use `termEndOn()`, which counts from the stored day (`addMonthsNoOverflow(k × cycle)`), not
+  from the step before: 31 Jan → 28 Feb → **31 Mar**. Once the command has stored 28 Feb, the 31st is gone for good
+  (there is no "day of month" column); accepted.
+- **Why the command is hourly, not daily:** the reminder day and "from 08:00" are the recipient's own. One run a day
+  at a fixed UTC hour would push at 01:00 in New York. Hourly + `REMIND_FROM_HOUR` + the `sent_item_reminders` key
+  `contract:<id>:<end of the term>:<day of that reminder>` = each reminder of a series once, in the morning. A new
+  term (after a renewal, or after someone corrects the end date) has new keys and reminds again.
+- **The reminder key holds the reminder's day, not its number in the series.** Someone who was reminded "3 months
+  before" and then changes it to "2 weeks before" has a new series whose first reminder is again number 1: keyed by
+  number it would never be sent. `ContractController::update` also clears `last_reminder_for` / `last_reminder_number`
+  when the notice period or a `reminder_*` field changes, so the page counts the new series from 0.
+- **Who is reminded:** the person who added the entry; when they cannot open it any more (left, deleted, lost the
+  collection), the collection's owner — a hand-over gives collections to the workspace owner. A personal entry
+  without its creator has nobody. The command claims the key first (`insertOrIgnore`), then notifies: two runs side
+  by side send one reminder.
+- **The first reminder is 36 months / 156 weeks / 1095 days before at most, the notice period 730 days**
+  (`Contracts::MAX_REMINDER_LEAD`, `MAX_NOTICE_DAYS`): the hourly run looks as far ahead as the longest lead of the
+  whole installation, so one entry must not be able to make that decades.
+- **A monthly contract with a 30-day notice is "due" the day it renews:** the last day to cancel the *next* term is
+  the renewal day, so the run that renews it also sends the next reminder. Correct, if surprising.
+- **The renewal is a query update** (`DB::table('contracts')…where('end_date', <old>)`): no model event (search does
+  not index dates), `updated_at` stays, and an edit made in the same moment is never overwritten.
+- **Costs are per currency, never converted,** and only for contracts that are not `ended`; a one-time payment
+  (`cycle_months` null) is in neither sum. A cancelled contract counts until its term is over.
+- **The list is sorted in PHP** (`Contracts::present()`): the order follows derived days (act-by, moved end date), which
+  SQL cannot know. Hence `Contracts::LIST_LIMIT` (500) instead of pagination; the page says when it cuts, and it cuts
+  by that order (`Contracts::mostUrgent()` over slim rows), never by id: what must be cancelled next week stays.
+- **The linked scan (`document_id`) is checked twice:** `Contracts::linkable()` on write (a document of this workspace
+  the user may open, else the same validation error for everything) and `Document::visibleTo` on read
+  (`present()` gives `document` only to readers who may open it, `document_hidden: true` otherwise). An editor who
+  cannot open the scan does not send the field, so their save keeps the link.
+- **Who may add is decided before the form is validated** (`ContractController::store` resolves the target first): a
+  viewer gets 403, not a list of what is wrong with their input.
+- **The collection dialogs are shared with Documents:** `CollectionDialog` / `PeopleDialog` take `kind`
+  (`CollectionKind`: route names + two words), default `DOCUMENT_COLLECTIONS`. Their `collection` prop is a `Pick<>`,
+  so both summaries fit.
+- **`documentChoices` is an optional Inertia prop** (`Inertia::optional`), loaded by the dialog with
+  `router.reload({ only })` and cancelled when a navigation starts (a late answer would put the old page back — the
+  rule of `usePendingReload`). In tests: `->missing('documentChoices')` on the page, `->reloadOnly('documentChoices', …)`.
+- **Rows are buttons, not links:** a contract opens in the dialog without a request. `contracts.show`
+  (`/contracts/<uuid>`, used by reminders and search) renders the same page with `opened`; closing the dialog there
+  goes to the list. e2e reads a contract's address from the page props (`show_url`).
+- **Workspace role `member` cannot add contracts** (like documents: `create` = admin / editor). The seeded e2e member
+  is a `member`, which is why the journey only lets them read.
+- **Not counted in `WorkspaceUsageMeter`** (rows are tiny and there are no files). Add `['contracts', [], 'workspace_id']`
+  to `CONTENT` if Cloud limits should include them.
+
 ### Project keys generated from a name are unique per workspace (v1.55.1)
 - `Project::freeKey()`: a project created without a key takes the first four letters of its name, plus a letter when
   that key is taken in the workspace (WEBS, WEBSA, WEBSB …; trashed projects count, the unique index does too).
@@ -2779,3 +2952,117 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
   That is what made PHPUnit fail at random on GitHub (`ProjectFactory` gives random two-word names: "quos …" twice
   in one workspace) — `ClientPortalAccessTest` locally, `LiveChannelsTest` on PR #179. A random failure in CI is a
   cause to find, not a job to re-run.
+
+
+### Tools: one-time secret links (v1.56.0)
+Plan and the cryptographic format: [`tasks/feat-tools.md`](./tasks/feat-tools.md). Code map: ARCHITECTURE → "Tools".
+- **The server never reads a secret, so it can never validate one.** It bounds bytes, not characters
+  (`ToolSecrets::payloadLimit()`: 6 bytes per character because JSON escapes a control character to `\u0000`, plus
+  4096; `fileLimit()`: the file + 29 bytes). The 10,000-character limit itself is checked in the browser only.
+- **Three values, three jobs.** The *link id* (`1-` + 24 random bytes, in the path) finds the row; only its sha256 is
+  stored. The *access value* (HKDF of the link key alone) proves the opener has the part after `#`: without it the
+  server answers `key_wrong` **before it counts or spends anything**, so someone who only has the address (an access
+  log, a chat preview, a mail scanner) can neither burn an open nor burn the five passphrase attempts. The
+  *passphrase proof* (HKDF of link key ‖ PBKDF2(passphrase)) is what the five attempts count. Because the proof depends
+  on the link key too, `proof_hash` in a database copy says nothing about the passphrase.
+- **What is inherent:** whoever has the whole link can open it, and whoever has the whole link *and* the database can
+  guess a passphrase offline (PBKDF2, 600,000 rounds each). The id is in web-server access logs; the key never is.
+  And "the server cannot read it" is about what is stored and sent (database, files, backups, logs, a later breach):
+  the page's JavaScript comes from the same server, so a server that serves changed code could read a secret while it
+  is typed or opened. Every browser-encrypted web tool has this limit; do not word marketing copy beyond it.
+- **`/s/` already belonged to doc / issue share links** (`share.show`, `[A-Za-z0-9]{20,64}`). Secret ids carry a `-`
+  after the format digit, so no URL matches both; only the GET has a route pattern (a `where()` on the POSTs would
+  turn a malformed id into 405 through the GET fallback), the POSTs answer `gone` from the controller.
+- **One request for text and file.** The reveal answers `uint32 header length ‖ header JSON ‖ encrypted file`, so the
+  last open can delete everything in the request that hands it out. A second request for the file would need the
+  file to outlive the open. The file is opened **under the row lock** and deleted from the disk **before** it is
+  streamed (an open handle keeps reading an unlinked file on Linux); the stream callback deletes again for file
+  systems that refuse, and runs with `ignore_user_abort(true)`.
+- **All state changes on the locked row, and failures still commit.** `reveal()` / `sendCode()` return a result from
+  inside `DB::transaction` instead of throwing: a thrown exception would roll back the attempt counter. File deletes
+  go through `DB::afterCommit`. Wrong passphrases are counted over the secret's whole life (not reset by a good open).
+- **A file that cannot be read spends nothing.** The `local` disk has `throw => false`: `readStream()` answers null for
+  a missing or unreadable file. `reveal()` then returns `unavailable` (503) before it counts the open, so a disk hiccup
+  does not burn a one-open secret. A code mail that fails is taken back the same way (on the locked row, only if it is
+  still the current code; `codes_sent` and the per-address limiter are not charged).
+- **"My links" selects `ToolSecrets::LIST_COLUMNS`, never `*`** (a payload is up to ~85 KB a row), and lists what can
+  still be opened first: those rows count against `max_active` and must stay deletable when the list is cut at 300.
+- **Gone is one answer.** Unknown, used up, expired, deleted and destroyed links get the same page object (404,
+  `secret: null`) and the same JSON; the test compares the serialized answers. Only the request that makes the fifth
+  wrong attempt hears `destroyed` (410). The page never shows the address a code goes to.
+- **Nothing sensitive in sessions, jobs, logs or traces.** `tools.secrets.store` validates by hand and answers JSON even
+  to a form post: Laravel's redirect would flash `payload` and `proof` into the session. The code mail is `notifyNow()`
+  on a notification that is not `ShouldQueue` (a queued job keeps the code in `jobs`); a mail failure is reported as a
+  new exception (the original's trace holds the notification). `QueryException` messages contain the bound values, so
+  `create()` rethrows them as a plain `RuntimeException`. With `MAIL_MAILER=log` (dev, staging) the code is in the mail
+  log, as any mail is.
+- **Emailed codes are bounded three times:** 5 tries per code, `tools.secrets.max_codes` (20) codes per secret, and
+  `code_mails_per_hour` (10) mails per **address** over all secrets (a rate limiter keyed with an HMAC of the address).
+  Without the second bound a link holder could guess 5 codes a minute for 90 days (≈ 648,000 of 1,000,000); without
+  the third a signed-in person could create 200 secrets for one address and flood it. The price of the third: someone
+  can keep an address from getting codes for an hour. The code is stored as an HMAC keyed with `APP_KEY`: six digits hashed plainly are guessed back
+  in a second. The code is checked before the passphrase, so passphrase attempts need the mailbox.
+- **Rows that go by cascade leave files.** `tool_secrets.user_id` cascades; `UserDeletion` and `e2e:prune` read
+  `ToolSecrets::filesOf()` before and call `forgetFiles()` after. As a net, `tools:prune-secrets` deletes files in
+  `tool-secrets/` no row points to, but only when older than an hour (an upload stores its file before its row commits).
+- **The fragment is not a page load.** Pasting the whole link over a cut-off one in the same tab only fires
+  `hashchange`; `SecretOpen` listens for it. `page.goto()` to the same path with another fragment returns `null` in
+  Playwright for the same reason.
+- **Inertia keeps the fragment in `history.state`.** On load it stores the page URL with its `#…` in
+  `history.state.page.url` and in memory, and writes it back on later saves. After a reveal the key is therefore
+  removed with `router.replace({ url: pathname, preserveState: true })` (a client-side visit: cleans both, keeps the
+  component and the revealed secret), not with `history.replaceState(history.state, …)`, which only cleans the
+  address bar. Before the reveal the key is in that state by Inertia's design (this browser only).
+- **A public Inertia page outside `AppLayout` has no `<Toaster>`:** `toast()` silently does nothing there. `SecretOpen`
+  mounts its own.
+- **WebCrypto needs a secure context** (https or localhost): on plain http over a LAN address `crypto.subtle` is
+  undefined. Both pages check `cryptoAvailable()` and say so instead of sending anything. `crypto.randomUUID()` is
+  missing there too (not used).
+- **TypeScript 5.9 and WebCrypto:** a bare `Uint8Array` is `Uint8Array<ArrayBufferLike>` and is refused as
+  `BufferSource`. `lib/secrets/crypto.ts` uses `type Bytes = Uint8Array<ArrayBuffer>` throughout.
+- **`lib/secrets/*.ts` have no imports on purpose:** Node 22 runs them as they are (type stripping), so
+  `node --test tests/js/secrets-crypto.test.mjs` checks the format against `node:crypto` without a test dependency. It is
+  not part of `php artisan test` or CI yet. A new import (even `@/…`) breaks that.
+- **Throttles count inside one PHPUnit test.** `tools.secrets.reveal` allows 12 a minute: a test that reveals more
+  often gets 429 (the cache is an array per test, not per request).
+- **The notification category `tools` has no entry in `components/notifications/categories.tsx`** (like `bookings`):
+  the bell shows the neutral icon. Adding one needs the key in `NotificationCategoryKey` too.
+- **Adding an npm package in a worktree without touching the main checkout:** `node_modules` as a real folder of
+  symlinks to the main checkout's entries, `npm install <pkg> --package-lock-only`, then unpack `npm pack <pkg>` into the
+  worktree's `node_modules/<pkg>`. `--package-lock-only` rewrites the lock file's top-level `"name"` to the folder's
+  name: put `brainitive` back. After the merge the main checkout needs `npm ci`.
+- **Creating `brainitive_test_<name>` on this machine:** there is no PostgreSQL socket in `/tmp` and no role for the OS
+  user; `sudo -u postgres createdb -O <DB_USERNAME> brainitive_test_<name>` works.
+
+#### Rework the same day: warranties, no categories, reminders as a series (feat/contracts-warranties)
+The owner tried the first version and changed its shape. What the notes above say about categories, `reminder_days`
+and "sent once per contract and term" is superseded by this:
+- **Two kinds in one table** (`contracts.kind`): a warranty reuses the columns under other labels (`provider` = bought
+  from, `start_date` = bought on, `end_date` = warranty until, `reference` = serial / order number, `amount` = price).
+  What it does not have (cycle, renewal, notice, cancellation, payment method) is nulled in `Contracts::validated()`
+  **and** ignored in `ContractTerms` — a row that carries such values anyway (factory, import) still behaves as a
+  warranty. The kind is set on create and silently ignored on update.
+- **Categories are gone** (the owner: "why categories when we have collections?"). Two sorting systems on one page
+  confuse; do not add a second one back. Rows get their icon from the kind and their colour from the collection.
+- **Not a budget tool:** the overview counts what is running and what ends; money is one secondary line. Keep cost out
+  of headlines. `Contracts::costSummary()` kept its keys (the dashboard widget reads `totals`) and gained `warranties`.
+- **"Ending" is not "to act on":** `endsWithin()` = what stops running (warranties, non-renewing or cancelled
+  contracts); `needsAttention()` = the day to act is near (also auto-renewing ones). Two tiles, two questions.
+- **The reminder series:** n-th reminder = first day + n × `reminder_repeat_days`, first day = day to act −
+  `reminder_amount` `reminder_unit` (months with `subMonthsNoOverflow`: 31 May − 3 months = 28 / 29 Feb), cut at the
+  day to act (so "5 times" can be fewer — the notification's "of N" is the cut count). `reminderDue()` returns the
+  **latest** index whose day has come: after days without a run one reminder goes out, never a burst, and skipped
+  ones are never caught up. Consequence: a series whose days are all past when the entry is created sends its last
+  one ("Reminder 5 of 5") right away.
+- **Stop is per term:** `reminders_stopped_for` holds the end date of the term it was stopped for; a renewal (or a
+  corrected end date) is another term and reminds again without anybody resetting anything. Stopping is a POST on the
+  entry — never a link in an email (mail scanners open links).
+- **State shown on the page** comes from two columns written by the command with a query update (`last_reminder_for`,
+  `last_reminder_number`), not from `sent_item_reminders` (which stays the dedup, key `contract:<id>:<term>:<n>`):
+  the list would need a LIKE over that table for every row otherwise.
+- **The dialog follows the server:** the page keeps the open entry's uuid and reads the entry from its props on every
+  render, so "Stop reminding me" (which reloads the props with `preserveState`) updates the open dialog; the form
+  itself resets only when the dialog opens.
+- **A GET on a POST-only route answers 404 here, not 405** (a catch-all route): assert "not 2xx and nothing changed".
+- **Changing an unreleased migration** (`2026_12_23_100000_create_contracts_tables.php` was edited in place): every
+  database that ran the first version must be rebuilt (`migrate:fresh` on test / e2e databases; by hand on dev).

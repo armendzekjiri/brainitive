@@ -40,7 +40,7 @@ class SearchTool extends Tool
     {
         $validated = $request->validate([
             'query' => 'required|string|max:300',
-            'type' => 'nullable|string|in:'.implode(',', array_keys(SearchTypes::GROUPS)),
+            'type' => 'nullable|string|in:'.implode(',', SearchTypes::externalGroups()),
             'status' => 'nullable|string|in:open,done',
             'assigned_to_me' => 'nullable|boolean',
             'limit' => 'nullable|integer|min:1|max:'.SearchQuery::MAX_PER_PAGE,
@@ -110,7 +110,7 @@ class SearchTool extends Tool
     {
         return [
             'query' => $schema->string()->description('Words to find. "quoted words" match as a phrase, -word excludes, an issue key like WEB-12 finds that issue first.')->required(),
-            'type' => $schema->string()->enum(array_keys(SearchTypes::GROUPS))->description('Only this kind of content.'),
+            'type' => $schema->string()->enum(SearchTypes::externalGroups())->description('Only this kind of content.'),
             'status' => $schema->string()->enum(['open', 'done'])->description('Only open or done issues, tickets, tasks and captures.'),
             'assigned_to_me' => $schema->boolean()->description('Only issues, tickets and tasks assigned to the user.'),
             'limit' => $schema->integer()->description('Maximum results (default 20, max 50).'),

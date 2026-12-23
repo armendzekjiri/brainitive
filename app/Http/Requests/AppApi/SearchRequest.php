@@ -25,7 +25,7 @@ class SearchRequest extends FormRequest
             // empty or missing: "recent" mode, the newest content the user can open (≤ 12)
             'q' => ['sometimes', 'nullable', 'string', 'max:300'],
             // one group: issues, docs, comments, tickets, tasks, plans, snippets, bookmarks, captures, files
-            'type' => ['sometimes', 'nullable', Rule::in(array_keys(SearchTypes::GROUPS))],
+            'type' => ['sometimes', 'nullable', Rule::in(SearchTypes::externalGroups())],
             // a workspace slug: only that workspace's content
             'workspace' => ['sometimes', 'nullable', 'string', 'max:255'],
             'project' => ['sometimes', 'array', 'max:50'],

@@ -32,7 +32,7 @@ class SearchController extends Controller
     {
         $user = $request->user();
         $input = $request->query();
-        $query = SearchService::queryFrom($input, $user, self::PAGE_SIZE);
+        $query = SearchService::queryFrom($input, $user, self::PAGE_SIZE, web: true);
         $type = $input['type'] ?? null;
         $updated = $input['updated'] ?? null;
 
@@ -62,7 +62,7 @@ class SearchController extends Controller
         }
 
         $context = (int) $request->integer('project');
-        $found = $search->search($user, SearchService::queryFrom(['q' => $text, 'context_project' => $context ?: null], $user, self::QUICK_SIZE));
+        $found = $search->search($user, SearchService::queryFrom(['q' => $text, 'context_project' => $context ?: null], $user, self::QUICK_SIZE, web: true));
 
         return response()->json([
             'results' => $found['results'],

@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Bell, Bookmark, CalendarClock, CalendarDays, ChartColumn, Clock, Code2, Home, Lightbulb, ListTodo, ReceiptText, type LucideIcon } from 'lucide-react';
+import { Bell, Bookmark, CalendarClock, CalendarDays, ChartColumn, Clock, Code2, FileSignature, Home, LayoutDashboard, Lightbulb, ListFilter, ListTodo, ReceiptText, ScanText, Wrench, type LucideIcon } from 'lucide-react';
 import type { PageProps, SidebarNavKey } from '@/types';
 
 /**
@@ -26,6 +26,17 @@ export function useSidebarNavItems(): SidebarNavItem[] {
     const current = route().current() ?? '';
     const ws = currentWorkspace?.slug;
     const items: (SidebarNavItem | false)[] = [
+        // Dashboard (v1.56.0): the person's own page of widgets in this workspace
+        !!ws && route().has('dashboard.show') && {
+            key: 'dashboard',
+            label: 'Dashboard',
+            icon: LayoutDashboard,
+            href: route('dashboard.show', ws),
+            active: current === 'dashboard.show',
+            hideable: true,
+            hint: 'Your widgets: work, sprints, charts',
+            palette: { id: 'nav-dashboard', label: 'Go to Dashboard', description: 'Your widgets: work, sprints, charts', keywords: 'dashboard widgets overview start gadgets', color: '#0E83DC' },
+        },
         {
             key: 'home',
             label: 'Home',
@@ -45,6 +56,17 @@ export function useSidebarNavItems(): SidebarNavItem[] {
             hideable: true,
             hint: 'Issues assigned to you',
             palette: { id: 'nav-my-work', label: 'Go to My Work', description: 'Issues assigned to you', keywords: 'assigned tasks todo' },
+        },
+        // Filters (v1.56.0): search issues with the filter language, keep queries
+        !!ws && route().has('filters.index') && {
+            key: 'filters',
+            label: 'Filters',
+            icon: ListFilter,
+            href: route('filters.index', ws),
+            active: current.startsWith('filters.'),
+            hideable: true,
+            hint: 'Search issues and save the search',
+            palette: { id: 'nav-filters', label: 'Go to Filters', description: 'Search issues and save the search', keywords: 'filter query jql search issues saved', color: '#7C3AED' },
         },
         {
             key: 'captures',
@@ -138,6 +160,39 @@ export function useSidebarNavItems(): SidebarNavItem[] {
             hideable: true,
             hint: 'Code snippet collections',
             palette: { id: 'nav-snippets', label: 'Go to Snippets', description: 'Open your code snippet collections', color: '#1a7f37' },
+        },
+        // Documents (v1.56.0): the paperless archive
+        !!ws && route().has('documents.index') && {
+            key: 'documents',
+            label: 'Documents',
+            icon: ScanText,
+            href: route('documents.index', ws),
+            active: current.startsWith('documents.'),
+            hideable: true,
+            hint: 'Scans and PDFs, sorted and searchable',
+            palette: { id: 'nav-documents', label: 'Go to Documents', description: 'Scans and PDFs, sorted and searchable', keywords: 'paperless scan pdf invoice contract archive files ocr', color: '#0891B2' },
+        },
+        // Contracts (v1.56.0): contracts, subscriptions and warranties — what runs until when
+        !!ws && route().has('contracts.index') && {
+            key: 'contracts',
+            label: 'Contracts',
+            icon: FileSignature,
+            href: route('contracts.index', ws),
+            active: current.startsWith('contracts.'),
+            hideable: true,
+            hint: 'Contracts, subscriptions and warranties: what runs until when',
+            palette: { id: 'nav-contracts', label: 'Go to Contracts & warranties', description: 'Contracts, subscriptions and warranties: what runs until when', keywords: 'subscription contract renewal cancel notice domain hosting insurance cost reminder warranty warranties guarantee receipt', color: '#7C3AED' },
+        },
+        // Tools (v1.56.0): helpers of the signed-in person; no workspace needed
+        route().has('tools.index') && {
+            key: 'tools',
+            label: 'Tools',
+            icon: Wrench,
+            href: route('tools.index'),
+            active: current === 'tools.index' || current === 'tools.secrets.index',
+            hideable: true,
+            hint: 'Small helpers, like one-time secret links',
+            palette: { id: 'nav-tools', label: 'Go to Tools', description: 'Small helpers, like one-time secret links', keywords: 'secret password one-time link share send generator utilities', color: '#7C3AED' },
         },
     ];
 

@@ -3,6 +3,8 @@
 namespace App\Support\Search;
 
 use App\Models\Bookmark;
+use App\Models\ContractCollection;
+use App\Models\DocumentCollection;
 use App\Models\User;
 use App\Support\ApiKeys\ApiKeyAccess;
 
@@ -16,7 +18,9 @@ use App\Support\ApiKeys\ApiKeyAccess;
  * - docs never published: their author and project admins (Page::visibleTo);
  * - snippets: members of the workspace (SnippetController shows every collection);
  * - bookmarks: collections the user may see (Bookmark::visibleTo / BookmarkPolicy::view);
- * - captures: their owner only (CapturePolicy).
+ * - captures: their owner only (CapturePolicy);
+ * - documents: collections the user may open (DocumentCollection::visibleTo), or their own inbox (DocumentPolicy).
+ * - contracts: collections the user may open (ContractCollection::visibleTo), or their own personal ones (ContractPolicy).
  */
 final class SearchViewer
 {
@@ -25,6 +29,8 @@ final class SearchViewer
      * @param  list<int>  $adminProjectIds
      * @param  list<int>  $workspaceIds
      * @param  list<int>  $bookmarkIds
+     * @param  list<int>  $documentCollectionIds
+     * @param  list<int>  $contractCollectionIds
      */
     public function __construct(
         public readonly int $userId,
@@ -32,6 +38,8 @@ final class SearchViewer
         public readonly array $adminProjectIds,
         public readonly array $workspaceIds,
         public readonly array $bookmarkIds,
+        public readonly array $documentCollectionIds = [],
+        public readonly array $contractCollectionIds = [],
     ) {}
 
     public static function for(User $user): self
@@ -49,6 +57,16 @@ final class SearchViewer
             adminProjectIds: array_values(array_map('intval', $user->adminProjectIds())),
             workspaceIds: $workspaceIds,
             bookmarkIds: $workspaceIds === [] ? [] : array_map('intval', Bookmark::query()
+                ->whereIn('workspace_id', $workspaceIds)
+                ->visibleTo($user)
+                ->pluck('id')
+                ->all()),
+            documentCollectionIds: $workspaceIds === [] ? [] : array_map('intval', DocumentCollection::query()
+                ->whereIn('workspace_id', $workspaceIds)
+                ->visibleTo($user)
+                ->pluck('id')
+                ->all()),
+            contractCollectionIds: $workspaceIds === [] ? [] : array_map('intval', ContractCollection::query()
                 ->whereIn('workspace_id', $workspaceIds)
                 ->visibleTo($user)
                 ->pluck('id')

@@ -41,6 +41,8 @@ final class NotificationCatalog
         'feedback' => ['label' => 'Feedback portal', 'description' => 'New ideas waiting for moderation on your public feedback portals.', 'defaults' => ['in_app' => true, 'push' => false, 'email' => false]],
         // v1.45.0 (BRAI-158)
         'bookings' => ['label' => 'Bookings', 'description' => 'New, rescheduled and cancelled bookings on your booking pages, and calendars that couldn’t be checked.', 'defaults' => ['in_app' => true, 'push' => true, 'email' => true]],
+        // v1.56.0 (Tools): only sent for links where the creator ticked "Tell me when it is opened"
+        'tools' => ['label' => 'Tools', 'description' => 'A one-time secret link you created was opened (only for links where you asked to be told).', 'defaults' => ['in_app' => true, 'push' => true, 'email' => true]],
     ];
 
     /**
@@ -91,6 +93,8 @@ final class NotificationCatalog
         'review_decided' => 'reviews', // BRAI-80: a reviewer approved / requested changes (to the author)
         'review_commented' => 'reviews', // BRAI-80: an inline review comment or reply on your page / thread
         'github_sync_failed' => 'workspace', // BRAI-61: the GitHub connection lost access (project admins)
+        'contract_reminder' => 'reminders', // v1.56.0 (contracts): a contract renews or ends soon, to the person who added it
+        'tool_secret_opened' => 'tools', // v1.56.0: a one-time secret link was opened (its creator asked to be told)
     ];
 
     public static function category(string $type): string

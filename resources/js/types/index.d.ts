@@ -2124,7 +2124,7 @@ export interface WebhookDelivery {
 
 // ── Customisable sidebar (BRAI-106) ─────────────────────────────────────────
 /** Top-level sidebar entries a user may hide (Home and Inbox are always shown). */
-export type SidebarNavKey = 'my_work' | 'captures' | 'timesheet' | 'billing' | 'insights' | 'calendar' | 'booking_pages' | 'bookmarks' | 'snippets';
+export type SidebarNavKey = 'my_work' | 'captures' | 'timesheet' | 'billing' | 'insights' | 'calendar' | 'booking_pages' | 'bookmarks' | 'snippets' | 'documents' | 'contracts' | 'dashboard' | 'filters' | 'tools';
 /** Project groups in the sidebar; health / workload / releases are single rows (BRAI-286). */
 export type SidebarGroupKey = 'health' | 'workload' | 'releases' | 'boards' | 'lists' | 'plans' | 'helpdesks' | 'lead_forms' | 'pages' | 'whiteboards' | 'folders';
 /** What can be pinned; "page" covers pages, whiteboards and folders. */
@@ -2979,10 +2979,293 @@ export interface OfflineSnapshotRecord<T = unknown> {
 // ── Find anything (BRAI-55, v1.43.0) ─────────────────────────────────────────
 
 /** A content type of the search index (`search_entries.type`). */
-export type SearchType = 'item' | 'comment' | 'page' | 'ticket' | 'plan' | 'task' | 'snippet' | 'bookmark' | 'capture' | 'attachment' | 'ticket_attachment';
+export type SearchType = 'item' | 'comment' | 'page' | 'ticket' | 'plan' | 'task' | 'snippet' | 'bookmark' | 'capture' | 'attachment' | 'ticket_attachment' | 'document' | 'contract';
+
+/* ── Filters and the dashboard (v1.56.0) ──────────────────────────────────── */
+
+/** The filter language as the builder and the editor know it (FilterFields::forFrontend). */
+export interface FilterLanguage {
+    fields: { key: string; label: string; type: FilterFieldType; ops: FilterOp[]; sortable: boolean }[];
+    functions: { key: string; label: string; help: string; types: FilterFieldType[] }[];
+    categories: { key: string; label: string }[];
+}
+
+export type FilterFieldType =
+    | 'project' | 'board' | 'status' | 'category' | 'type' | 'priority' | 'user' | 'label' | 'sprint' | 'release' | 'issue' | 'text' | 'number' | 'date' | 'datetime';
+
+export type FilterOp = '=' | '!=' | '<' | '<=' | '>' | '>=' | '~' | '!~' | 'in' | 'not in' | 'empty' | 'not empty';
+
+/** A query the builder can show: plain conditions joined by only AND or only OR. */
+export interface FilterBuilderState {
+    match: 'all' | 'any';
+    clauses: { field: string; op: FilterOp; values: string[] }[];
+    order: { field: string; dir: 'asc' | 'desc' }[];
+}
+
+export type IssueStatusCategory = 'todo' | 'in_progress' | 'done';
+
+/** An issue as a row of a filter result or a dashboard list. */
+export interface IssueRow {
+    id: number;
+    key: string;
+    title: string;
+    url: string | null;
+    project: { key: string; name: string; color: string | null } | null;
+    status: { name: string; category: IssueStatusCategory } | null;
+    type: { name: string; color: string | null } | null;
+    priority: { name: string; color: string | null } | null;
+    assignee: { id: number; name: string } | null;
+    points: number | null;
+    due_date: string | null;
+    updated_at: string | null;
+}
+
+export interface SavedFilterSummary {
+    uuid: string;
+    name: string;
+    query: string;
+    visibility: 'private' | 'workspace';
+    mine: boolean;
+    owner: { id: number; name: string } | null;
+    can: { update: boolean };
+}
+
+/** auto = as tall as its content; the others are fixed heights whose content scrolls. */
+export type DashboardWidgetHeight = 'auto' | 'sm' | 'md' | 'lg';
+
+export type DashboardSettingValue = string | number | null;
+
+export interface DashboardWidget {
+    id: string;
+    type: string;
+    /** Width: 3 to 12 of the grid's 12 columns. */
+    cols: number;
+    height: DashboardWidgetHeight;
+    /** The person's own title; null = the catalog's. */
+    title: string | null;
+    settings: Record<string, DashboardSettingValue>;
+}
+
+export interface DashboardSettingField {
+    name: string;
+    type: 'project' | 'board' | 'filter' | 'number' | 'select' | 'text' | 'textarea';
+    label: string;
+    optional?: boolean;
+    empty?: string;
+    min?: number;
+    max?: number;
+    default?: string | number;
+    options?: Record<string, string>;
+    help?: string;
+}
+
+export interface DashboardCatalogEntry {
+    type: string;
+    title: string;
+    group: string;
+    icon: string;
+    /** The width it starts with, in columns. */
+    cols: number;
+    description: string;
+    settings: DashboardSettingField[];
+}
+
+export interface DashboardListItem {
+    title: string;
+    url?: string | null;
+    key?: string | null;
+    subtitle?: string | null;
+    meta?: string | null;
+    color?: string | null;
+    badge?: string | null;
+    tone?: 'danger' | null;
+    date?: string | null;
+    at?: string | null;
+    status?: { name: string; category: IssueStatusCategory } | null;
+    priority?: { name: string; color: string | null } | null;
+}
+
+/** What a widget shows (WidgetData): one renderer per kind. */
+export type DashboardPayload =
+    | { kind: 'list'; items: DashboardListItem[]; total?: number; empty?: string; more?: { label: string; url: string } | null }
+    | { kind: 'stat'; value: number; label: string; url?: string | null }
+    | { kind: 'bars'; bars: { label: string; value: number; color?: string | null; url?: string | null }[]; total: number; unit?: string; chart?: 'bars' | 'columns' | 'doughnut'; semantic?: boolean; headline?: boolean; more?: { label: string; url: string } | null }
+    | { kind: 'lines'; labels: string[]; series: { name: string; role: 'series' | 'reference'; values: (number | null)[] }[]; summary?: string }
+    | { kind: 'progress'; done: number; total: number; unit: string; label: string; sub?: string | null; url?: string | null }
+    | { kind: 'note'; text: string }
+    | { kind: 'links'; links: { label: string; url: string }[] }
+    | { kind: 'setup'; message: string }
+    | { kind: 'error'; message: string };
+
+/* ── Documents (v1.56.0): the paperless archive ───────────────────────────── */
+
+export interface DocumentTagSummary {
+    id: number;
+    name: string;
+    slug: string;
+    color: string;
+    /** Only documents the reader may open are counted. */
+    documents_count?: number;
+}
+
+export type DocumentCollectionVisibility = 'private' | 'workspace';
+
+export interface DocumentCollectionSummary {
+    uuid: string;
+    name: string;
+    description: string | null;
+    color: string | null;
+    visibility: DocumentCollectionVisibility;
+    documents_count: number;
+    /** What the reader is in it: manager (creator, workspace admin), editor or viewer. */
+    access: 'manager' | 'editor' | 'viewer';
+    creator: { id: number; name: string } | null;
+}
+
+/** pending: being read; unavailable: the server has no program for it; empty: nothing written on it. */
+export type DocumentTextStatus = 'pending' | 'ready' | 'empty' | 'unavailable' | 'failed';
+
+/** A stored file of the archive (named so it never shadows the DOM's `Document`). */
+export interface ArchiveDocument {
+    uuid: string;
+    title: string;
+    original_filename: string;
+    mime_type: string;
+    size: number;
+    page_count: number | null;
+    /** The date on the paper (Y-m-d), not the upload date. */
+    document_date: string | null;
+    sender: string | null;
+    text_status: DocumentTextStatus;
+    created_at: string;
+    /** null = the uploader's private inbox. */
+    collection: { uuid: string; name: string; color: string | null; visibility: DocumentCollectionVisibility } | null;
+    tags: DocumentTagSummary[];
+    creator: { id: number; name: string } | null;
+}
+
+export interface ArchiveDocumentDetail extends ArchiveDocument {
+    notes: string | null;
+    text: string;
+    text_truncated: boolean;
+    text_source: 'pdf' | 'ocr' | null;
+    file_url: string;
+    download_url: string;
+}
+
+export interface DocumentCollectionPerson {
+    id: number;
+    name: string;
+    email: string;
+    role: 'viewer' | 'editor';
+}
+
+/* ── Contracts & warranties (v1.56.0) ─────────────────────────────────────── */
+
+/** What an entry is: a contract / subscription, or a warranty. Set when it is created. */
+export type ContractKind = 'contract' | 'warranty';
+
+/** A collection of contracts and warranties: the same rules as a document collection. */
+export interface ContractCollectionSummary {
+    uuid: string;
+    name: string;
+    description: string | null;
+    color: string | null;
+    visibility: DocumentCollectionVisibility;
+    contracts_count: number;
+    /** What the reader is in it: manager (creator, workspace admin), editor or viewer. */
+    access: 'manager' | 'editor' | 'viewer';
+    creator: { id: number; name: string } | null;
+}
+
+/** active: running (a warranty: valid); cancelled: cancelled, the term still runs; ended: over (a warranty: expired). */
+export type ContractStatus = 'active' | 'cancelled' | 'ended';
+
+/** Months between two payments; null = paid once. */
+export type ContractCycle = 1 | 3 | 6 | 12 | 24;
+
+export type ContractReminderUnit = 'days' | 'weeks' | 'months';
+
+/** What the reminders of the running term are doing (ContractTerms::toArray). */
+export interface ContractReminders {
+    /** How many this term has; 0 = nothing to remind of (no end date, or it is over). */
+    total: number;
+    /** Which one went out last (1-based); 0 = none yet. */
+    sent: number;
+    first_on: string | null;
+    /** null: none left, or stopped. */
+    next_on: string | null;
+    /** The person chose "Stop reminding me" for this term. */
+    stopped: boolean;
+}
+
+/**
+ * A contract or warranty as the pages show it (Contracts::present). Days are Y-m-d in the reader's time zone.
+ * `status`, `act_by`, `days_to_*`, the costs and `reminders` are derived on the server (ContractTerms): pages word
+ * them, they never compute them. A warranty has no cycle, renewal, notice period or cancellation.
+ */
+export interface ContractSummary {
+    uuid: string;
+    kind: ContractKind;
+    name: string;
+    /** A warranty: where it was bought. */
+    provider: string | null;
+    /** Customer / contract number; a warranty: serial or order number. */
+    reference: string | null;
+    amount: number | null;
+    /** ISO 4217. */
+    currency: string;
+    cycle_months: ContractCycle | null;
+    /** A warranty: the day it was bought. */
+    start_date: string | null;
+    /** The day the term that runs today ends: it expires or renews then. A warranty: until when it holds. */
+    end_date: string | null;
+    auto_renews: boolean;
+    /** Days before `end_date` by which it must be cancelled. */
+    notice_days: number | null;
+    cancelled_at: string | null;
+    /** The first reminder comes so long before `act_by`; null = no reminder. */
+    reminder_amount: number | null;
+    reminder_unit: ContractReminderUnit | null;
+    /** Then every so many days; null = only once. */
+    reminder_repeat_days: number | null;
+    reminder_times: number;
+    /** null without a reminder. */
+    reminders: ContractReminders | null;
+    /** A link (http or https only). */
+    url: string | null;
+    payment_method: string | null;
+    notes: string | null;
+    status: ContractStatus;
+    /** The last day to cancel, or the day it ends; null when there is nothing to act on. */
+    act_by: string | null;
+    /** 0 = today, negative = past. */
+    days_to_end: number | null;
+    days_to_act: number | null;
+    /** null for a one-time payment, a warranty, or without an amount. */
+    monthly_cost: number | null;
+    yearly_cost: number | null;
+    /** null = personal: only its creator sees it. */
+    collection: { uuid: string; name: string; color: string | null; visibility: DocumentCollectionVisibility } | null;
+    creator: { id: number; name: string } | null;
+    /** The scanned contract / receipt in Documents; null also when the reader may not open it (`document_hidden`). */
+    document: { uuid: string; title: string; url: string } | null;
+    document_hidden: boolean;
+    /** `personal`: the reader added it, so they can take it out of a collection. `stop`: they may stop its reminders. */
+    can: { update: boolean; personal: boolean; stop: boolean };
+    show_url: string;
+}
+
+/** Contracts::costSummary(): what the running contracts cost, per currency (never converted). */
+export interface ContractCostTotal {
+    currency: string;
+    monthly: number;
+    yearly: number;
+    contracts: number;
+}
 
 /** Filter group / tab of the search page (SearchTypes::GROUPS). */
-export type SearchGroup = 'issues' | 'docs' | 'comments' | 'tickets' | 'tasks' | 'plans' | 'snippets' | 'bookmarks' | 'captures' | 'files';
+export type SearchGroup = 'issues' | 'docs' | 'comments' | 'tickets' | 'tasks' | 'plans' | 'snippets' | 'bookmarks' | 'captures' | 'documents' | 'contracts' | 'files';
 
 export interface SearchResult {
     /** "type:id" */
@@ -3509,4 +3792,42 @@ export interface ApiKeySummary {
     last_used_at: string | null;
     expires_at: string | null;
     created_at: string | null;
+}
+
+// ── Tools (v1.56.0): one-time secret links ────────────────────────────────────
+
+/** ToolSecret::state(): what "My links" shows for a link. */
+export type ToolSecretState = 'waiting' | 'opened' | 'used_up' | 'expired' | 'wrong_passphrase' | 'deleted';
+
+/** One of the signed-in person's secret links (ToolSecrets::present): settings and state, never content or key. */
+export interface ToolSecretLink {
+    uuid: string;
+    /** A plain name the creator gave it; not encrypted. */
+    label: string | null;
+    state: ToolSecretState;
+    opens_count: number;
+    max_opens: number;
+    has_file: boolean;
+    has_passphrase: boolean;
+    /** The one address it is for, while it can still be opened. */
+    recipient: string | null;
+    notify_on_open: boolean;
+    created_at: string | null;
+    expires_at: string | null;
+    last_opened_at: string | null;
+    ended_at: string | null;
+    can_delete: boolean;
+}
+
+/** What the recipient's page knows before the reveal (ToolSecrets::describe). */
+export interface ToolSecretOpenInfo {
+    needs_passphrase: boolean;
+    needs_code: boolean;
+    /** base64url, public: salt of the key derivation */
+    salt: string;
+    /** PBKDF2 rounds, only with a passphrase */
+    iterations: number | null;
+    opens_left: number;
+    max_opens: number;
+    expires_at: string | null;
 }
