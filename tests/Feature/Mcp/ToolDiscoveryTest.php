@@ -41,6 +41,12 @@ class ToolDiscoveryTest extends TestCase
             // Releases
             'list-releases-tool' => 'readOnlyHint', 'get-release-tool' => 'readOnlyHint', 'create-release-tool' => 'idempotentHint',
             'update-release-tool' => 'idempotentHint', 'set-items-release-tool' => 'idempotentHint',
+            // v1.56.2: documents, contracts & warranties
+            'list-documents-tool' => 'readOnlyHint', 'get-document-tool' => 'readOnlyHint', 'update-document-tool' => 'idempotentHint',
+            'create-document-collection-tool' => 'idempotentHint',
+            'list-contracts-tool' => 'readOnlyHint', 'get-contract-tool' => 'readOnlyHint', 'create-contract-tool' => 'idempotentHint',
+            'update-contract-tool' => 'idempotentHint', 'set-contract-reminders-tool' => 'idempotentHint',
+            'create-contract-collection-tool' => 'idempotentHint',
         ];
 
         foreach ($expected as $name => $hint) {
@@ -50,6 +56,9 @@ class ToolDiscoveryTest extends TestCase
             $this->assertTrue($tools[$name]['annotations'][$hint] ?? false, "{$name} lacks {$hint}");
         }
         $this->assertContains('request_id', $tools['update-plan-tool']['inputSchema']['required']);
+        $this->assertSame(['workspace', 'kind', 'name', 'request_id'], $tools['create-contract-tool']['inputSchema']['required']);
+        // nothing of the archive or the contracts is deleted through a tool
+        $this->assertSame([], $tools->keys()->filter(fn (string $name) => preg_match('/^delete-.*(document|contract)/', $name))->values()->all());
         foreach (['link-related-content-tool', 'unlink-related-content-tool', 'link-issues-tool', 'unlink-issues-tool'] as $name) {
             $this->assertContains('request_id', $tools[$name]['inputSchema']['required']);
         }

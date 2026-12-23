@@ -92,3 +92,9 @@ you may open the document before it sends the file. There are no share links for
 When someone leaves the workspace, their collections and the documents in their inbox go to the workspace owner.
 
 Documents count towards the workspace's [file storage](./cloud-plans).
+
+## With an AI assistant
+
+An assistant you connected over [MCP](./ai-and-mcp) can find documents ("the invoice from Hetzner in December" — it also
+searches the text read from the files), read a document's text, and file it: title, date, sender, notes, tags and the
+collection. It sees only what you can open: your inbox stays yours. It cannot upload, scan or delete a document.

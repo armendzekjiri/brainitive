@@ -80,6 +80,12 @@ class CreateWidgetTool extends Tool
   coerce to `''` (e.g. `$item->due_date?->format('Y-m-d') ?? ''`). If the field is a genuinely
   nullable **integer** (no sensible empty value, e.g. `parent_id`), mark the schema
   `$schema->integer()->nullable()` instead.
+- **Check the answer against the schema in a test:** `Tests\Feature\Mcp\Concerns\ChecksOutputSchema::assertAnswerMatchesSchema($user,
+  Tool::class, $args)` fails for a null in a declared string, a wrong type, or a field that is answered but not declared
+  (and the other way round). Call it with a bare record and a full one.
+- **Clearing a value:** an argument has a type, so a number cannot be sent as `""`. Text and dates: an empty string
+  clears. Numbers: use 0 where 0 means nothing else (see `InteractsWithContracts::contractInput()`), and say so in the
+  argument's description.
 - Calendar tools (personal Google data) use `ResolvesCalendarConnections` + always take an
   IANA timezone on writes.
 - `#[Description]` is the model-facing doc — make it precise; that's how the AI picks the tool.
