@@ -32,5 +32,8 @@
     "typescript": "^5.9.3",
     "vitest": "^4.1.12",
     "wxt": "^0.21.4"
+  },
+  "overrides": {
+    "domutils": "^4.1.2"
   }
 }
