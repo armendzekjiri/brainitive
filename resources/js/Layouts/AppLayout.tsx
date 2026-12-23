@@ -1509,7 +1509,7 @@ function AppSidebar({
         <>
             <Sidebar className="border-r border-sidebar-border overflow-hidden min-w-0 flex flex-col">
                 <SidebarHeader className="p-3 pb-2">
-                    <Link href={route('workspaces.index')} className="flex items-center gap-2.5 px-1 py-1 rounded-md hover:bg-sidebar-accent transition-colors">
+                    <Link href={route('dashboard')} className="flex items-center gap-2.5 px-1 py-1 rounded-md hover:bg-sidebar-accent transition-colors">
                         <ApplicationLogo className="h-8 w-auto object-contain shrink-0" alt="Brainitive" />
                     </Link>
                 </SidebarHeader>

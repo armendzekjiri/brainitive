@@ -2834,3 +2834,41 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 - **Inline PDF preview** is the browser's own viewer in an `<iframe>`; where `navigator.pdfViewerEnabled` is false
   (phones, headless Chromium) the page shows "Open the PDF" instead.
 
+### Filters and the dashboard (v1.56.0, feat/dashboard)
+- **Why automation conditions were not reused for filters:** `AutomationConditions` tests one issue in PHP and its
+  catalog is per project. A filter runs over every project of a workspace and must be one SQL query (pages,
+  counts and charts from the same query; visibility in the query). The two share nothing but the idea.
+- **Status categories in SQL:** done = `board_columns.is_done_column`; to do = the board's first column by
+  position (`position = (select min(position) … same board)`) and not done; in progress = the rest. The same rule
+  as `statusCategory()` in `ItemPrimitives.tsx`; `IssueRows` computes it for the rows it shows.
+- **Names are resolved inside the reader's projects only**, case-insensitively, and may match in several projects
+  (every board has a "Done"; "High" exists per project): a name resolves to *all* ids with that name. A name that
+  resolves to nothing matches nothing and becomes a warning — a saved filter must keep running after a label was
+  renamed. A project the reader cannot open "does not exist" for the language.
+- **`-7d` means two things on purpose:** for a date column (`due`, `start`) it is a day ("due within a week"),
+  for a timestamp (`created`, `updated`, `resolved`) a moment 7 × 24 h ago. A plain day against a timestamp means
+  that whole day in the reader's time zone (`User::localTimezone()`).
+- **`ORDER BY priority DESC` = most important first:** `item_priorities.order` counts up from the most important,
+  so the sort expression is its negative. Empty values always sort last (`ORDER BY (expr) IS NULL, expr`).
+- **Parser positions are characters, not bytes** (`mb_strlen` of the consumed prefix): the page marks the place in
+  a query that may contain umlauts.
+- **The builder must not be overwritten while it is edited:** the server sends the parsed rows back after every
+  search; `Filters/Index.tsx` takes them only when the query did not come from the builder (`fromBuilder`), and
+  takes a new `query` prop only when it is not the answer to its own request (`asked`). The same two guards as the
+  Documents search box.
+- **A dashboard is saved as a whole** (one JSON list per person and workspace). Two tabs, or two parallel e2e
+  tests as the same user in the same workspace, overwrite each other: every dashboard journey makes its own
+  workspace. A widget's data endpoint reads the *stored* layout, so a new widget is saved before it is shown.
+- **Widgets never trust their settings:** `normalize()` runs on every read as well as every write, so a project
+  the person lost access to, a deleted board or a filter made private again becomes `null`, and the widget
+  answers `setup` ("Choose a filter in the settings."). A stored filter that no longer parses answers `error`.
+- **Chart.js needs real colour values:** a canvas cannot read `hsl(var(--border))`. `useVizColors()` resolves each
+  `.viz-root` role through a hidden probe element and re-reads when the theme changes.
+- **Dialogs that can get tall** (the widget catalog) set their max height inline and scroll an inner region
+  (`flex flex-col` + `min-h-0 flex-1 overflow-y-auto`): a popup taller than the window was reported with the
+  `max-h-[..vh] overflow-y-auto` pattern on the dialog itself.
+- **`/dashboard`** (route `dashboard`, where sign-in and the logo lead) now redirects to `dashboard.show` of the
+  workspace in the session's `last_sidebar_workspace_slug`, else the first by name, else `workspaces.index`.
+- **Drag and drop is the browser's own** (HTML5 `draggable` on the handle, as on the boards): no drag library.
+  Resizing is pointer events on the right edge, snapped to twelfths; both have keyboard alternatives.
+

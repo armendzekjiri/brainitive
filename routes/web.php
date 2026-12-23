@@ -16,12 +16,14 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CaptureInboxController;
 use App\Http\Controllers\CommandPaletteController;
 use App\Http\Controllers\ContentReferenceController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DesktopDownloadController;
 use App\Http\Controllers\DocumentCollectionController;
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\DocumentTagController;
 use App\Http\Controllers\FileController;
+use App\Http\Controllers\FilterController;
 use App\Http\Controllers\HelpdeskController;
 use App\Http\Controllers\HelpdeskForwardingController;
 use App\Http\Controllers\HelpdeskMailboxController;
@@ -223,10 +225,8 @@ Route::get('/invite/{token}', [InvitationController::class, 'show'])->name('invi
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/invite/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
 
-    // Dashboard redirects to workspaces
-    Route::get('/dashboard', function () {
-        return redirect()->route('workspaces.index');
-    })->name('dashboard');
+    // Where sign-in and the logo lead (v1.56.0): the dashboard of the workspace used last
+    Route::get('/dashboard', [DashboardController::class, 'home'])->name('dashboard');
 
     // Find anything (BRAI-55): the search page, and the command palette's JSON
     Route::get('/search', [SearchController::class, 'page'])->middleware('throttle:120,1,search')->name('search');
@@ -392,6 +392,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('snippets/{collection}/snippets', [SnippetController::class, 'storeSnippet'])->name('snippets.snippets.store');
         Route::put('snippets/{collection}/snippets/{snippet}', [SnippetController::class, 'updateSnippet'])->name('snippets.snippets.update');
         Route::delete('snippets/{collection}/snippets/{snippet}', [SnippetController::class, 'destroySnippet'])->name('snippets.snippets.destroy');
+
+        // Dashboard (v1.56.0): a person's page of widgets in this workspace; each widget loads its own data
+        Route::get('dashboard', [DashboardController::class, 'show'])->name('dashboard.show');
+        Route::put('dashboard', [DashboardController::class, 'update'])->middleware('throttle:120,1,dashboard.update')->name('dashboard.update');
+        Route::get('dashboard/widgets/{widget}', [DashboardController::class, 'data'])->middleware('throttle:600,1,dashboard.widgets.data')->name('dashboard.widgets.data');
+
+        // Filters (v1.56.0): search issues with the filter language, keep queries as saved filters
+        Route::get('filters', [FilterController::class, 'index'])->middleware('throttle:240,1,filters.index')->name('filters.index');
+        Route::post('filters', [FilterController::class, 'store'])->name('filters.store');
+        Route::put('filters/{filter}', [FilterController::class, 'update'])->name('filters.update');
+        Route::delete('filters/{filter}', [FilterController::class, 'destroy'])->name('filters.destroy');
 
         // Documents (workspace level, v1.56.0): the paperless archive. Files are private: only documents.file serves them
         Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');

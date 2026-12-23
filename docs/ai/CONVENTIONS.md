@@ -503,6 +503,36 @@ Pages work like Confluence. Keep these rules when touching pages:
 - A field's value is read in one place, `ConditionFacts::get()`; evaluation + wording in
   `AutomationConditions` (the client wording in `conditions.ts` mirrors `describe()` — change both).
 
+## Filters and dashboard widgets (v1.56.0)
+
+- **A new filter field** is an entry in `FilterFields::FIELDS` (label, type, operators, `sortable`, aliases) plus its
+  SQL in `FilterCompiler::clause()` (and `FilterCompiler::ORDER` to sort by it) and a row in
+  `docs-site/guide/filters.md`. The parser, the builder and the editor's suggestions read `FilterFields`; never
+  hard-code a field or operator list in React. Reading a query happens only in PHP (`FilterParser`); the browser
+  only writes one (`lib/filters/print.ts`, whose quoting rule mirrors `FilterPrinter::text()`).
+- **Everything a filter does is one SQL query** through `IssueFilter` (base = issues the reader may open in this
+  workspace). Never load issues and test them in PHP, and never start from another base query: counts, pages and
+  charts must agree, and nobody may find what they cannot open. Nothing from the query text is concatenated into
+  SQL (values are bindings; `ORDER` expressions are constants).
+- **Negative conditions include empty values** (`assignee != me()` finds unassigned issues): write
+  `whereNotIn(...)->orWhereNull(...)`, not a bare `!=`.
+- **A new dashboard widget** is an entry in `DashboardWidgets::TYPES` (title, group, Lucide icon name, starting
+  size, description, settings fields) plus a method of the camel-cased name in `WidgetData` that returns one of
+  the existing payload kinds, an icon in `components/dashboard/icons.tsx`, and a row in
+  `docs-site/guide/dashboard.md`. Issue widgets build a filter query and go through `filter()` / `issueList()` /
+  `grouped()`; anything else is limited to `$this->projectIds`. A missing choice answers `setup`, never an error.
+  `DashboardTest::test_every_widget_answers_with_a_known_kind` runs every type.
+- **A new payload kind** (rare) needs a renderer in `components/dashboard/renderers.tsx` and the type in
+  `DashboardPayload`. Widgets never ship their own markup.
+- **Charts** use Chart.js through `components/dashboard/charts.tsx` only. Colours come from the `.viz-root` roles
+  in `app.css` (read with `useVizColors()`): one hue for a measured series, grey for a guideline, the eight
+  categorical slots in their fixed order for parts of a whole — never a colour written in a component, never a
+  ninth hue (past six parts a doughnut folds the rest into "Other"). Every chart has a tooltip and the same
+  numbers as text next to it. One y axis per chart.
+- **Layout writes** go through `PUT dashboard.update` with the whole list; `DashboardWidgets::normalize()` is the
+  only place that decides what is kept. Widget data is read per widget from the *stored* layout
+  (`dashboard.widgets.data`), so the page saves first and loads a widget's data after.
+
 ## Search (v1.43.0, BRAI-55)
 
 - **Every new searchable model gets a Source + observer registration:** a `SearchSource` in
