@@ -276,6 +276,24 @@ final class Documents
 
     public const CONTENT_MATCHES = 50;
 
+    /**
+     * What can be changed on a document besides where it lies (the document page and the MCP `update_document`):
+     * only the sent fields; `tags` replaces the tags, by name.
+     *
+     * @return array<string, list<string>>
+     */
+    public static function editRules(): array
+    {
+        return [
+            'title' => ['sometimes', 'required', 'string', 'max:250'],
+            'document_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
+            'sender' => ['sometimes', 'nullable', 'string', 'max:160'],
+            'notes' => ['sometimes', 'nullable', 'string', 'max:10000'],
+            'tags' => ['sometimes', 'array', 'max:20'],
+            'tags.*' => ['nullable', 'string', 'max:60'],
+        ];
+    }
+
     /** What the pages show of a document (never its path, hash or full text). */
     public static function present(Document $document): array
     {

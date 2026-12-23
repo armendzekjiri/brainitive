@@ -39,9 +39,10 @@ final class SearchTypes
     public const TICKET_ATTACHMENT = 'ticket_attachment';
 
     /**
-     * Types only the web app shows so far. The mobile / desktop API, the MCP connector and the browser extension
-     * never return them: nothing there can open a document yet, and what was read from someone's private scans
-     * must not reach an AI assistant as a side effect of a new module.
+     * Types only the web app's search shows so far. The mobile / desktop API, the browser extension and the MCP
+     * `search` / `fetch` tools never return them: what was read from someone's private scans must not reach an AI
+     * assistant as a side effect of a search. Since v1.56.2 the MCP has tools made for them (`list_documents`,
+     * `get_document`, `list_contracts` …): a client reads documents there because it was asked to.
      */
     public const WEB_ONLY = [self::DOCUMENT, self::CONTRACT];
 

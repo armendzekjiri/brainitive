@@ -155,3 +155,9 @@ When someone leaves the workspace, their collections and their personal entries 
 Contracts and warranties are part of [your personal data export](./your-profile).
 
 The mobile and desktop apps do not show them yet; use Brainitive in the browser.
+
+## With an AI assistant
+
+An assistant you connected over [MCP](./ai-and-mcp) can list your contracts and warranties ("what do I have to cancel in the
+next 30 days?", "what do my subscriptions cost per year?"), add and change entries with their reminder, and stop the
+reminders of the running term. It sees only what you can open: your personal entries stay yours. It cannot delete an entry.

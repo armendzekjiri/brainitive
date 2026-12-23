@@ -19,8 +19,10 @@ use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\JsonSchema\Types\ObjectType;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Laravel\Mcp\Response;
@@ -163,6 +165,29 @@ trait InteractsWithBrainitive
         } catch (ValidationException $e) {
             return Response::error(implode(' ', Arr::flatten($e->errors())));
         }
+    }
+
+    /**
+     * Is `$reference` the word for "in no collection" (`inbox` for documents, `personal` for contracts)?
+     *
+     * A collection the user can open may carry that very name: the word is ambiguous then and is refused, so a
+     * write never lands in the other place (a shared entry made private, or a private one shared).
+     *
+     * @param  Collection<int, Model>  $collections  the ones the user may open
+     *
+     * @throws ToolError
+     */
+    protected function meansNoCollection(Collection $collections, string $reference, string $word): bool
+    {
+        if (mb_strtolower(trim($reference)) !== $word) {
+            return false;
+        }
+        $twin = $collections->first(fn ($collection) => $this->sameName((string) $collection->name, $word));
+        if ($twin) {
+            throw new ToolError("\"{$word}\" is ambiguous here: a collection is named \"{$twin->name}\" too. Pass that collection's uuid ({$twin->uuid}) to mean the collection. To use the word \"{$word}\", the collection has to be renamed in the app first.");
+        }
+
+        return true;
     }
 
     // ─── Name → id resolvers (v1.47.0) ──────────────────────────────────────
