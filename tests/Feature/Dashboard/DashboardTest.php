@@ -4,6 +4,7 @@ namespace Tests\Feature\Dashboard;
 
 use App\Models\Board;
 use App\Models\Capture;
+use App\Models\Contract;
 use App\Models\Dashboard;
 use App\Models\Item;
 use App\Models\Project;
@@ -196,6 +197,26 @@ class DashboardTest extends TestCase
         DB::table('saved_filters')->where('id', $all->id)->update(['query' => 'assignee =']);
         $this->layout($this->editor, [['id' => 'w1', 'type' => 'filter_count', 'cols' => 4, 'settings' => ['filter' => 'saved:'.$all->uuid]]]);
         $this->assertSame('error', $this->actingAs($this->editor)->getJson(route('dashboard.widgets.data', [$this->workspace->slug, 'w1']))->json('kind'));
+    }
+
+    public function test_contract_widgets_show_what_the_person_may_see(): void
+    {
+        $mine = fn (array $attributes) => Contract::factory()->create(['workspace_id' => $this->workspace->id, 'created_by' => $this->editor->id, 'collection_id' => null, ...$attributes]);
+        $mine(['name' => 'Hetzner server', 'provider' => 'Hetzner', 'amount' => 30, 'currency' => 'EUR', 'cycle_months' => 1, 'end_date' => '2026-12-28', 'auto_renews' => true]);
+        $mine(['name' => 'Domain', 'amount' => 24, 'currency' => 'EUR', 'cycle_months' => 12, 'end_date' => '2027-11-01', 'auto_renews' => true]);
+        $mine(['name' => 'US tool', 'amount' => 10, 'currency' => 'USD', 'cycle_months' => 1, 'end_date' => null]);
+
+        $upcoming = $this->widget($this->editor, 'contracts_upcoming');
+        $this->assertSame(['list', 1, ['Hetzner server'], 'Hetzner', '2026-12-28', 'danger'], [$upcoming['kind'], $upcoming['total'], array_column($upcoming['items'], 'title'), $upcoming['items'][0]['subtitle'], $upcoming['items'][0]['date'], $upcoming['items'][0]['tone']]);
+        $this->assertCount(2, $this->widget($this->editor, 'contracts_upcoming', ['days' => 365])['items']);
+
+        $cost = $this->widget($this->editor, 'contracts_cost');
+        $this->assertSame(['€32.00 per month', '€384.00 per year', '2 contracts'], [$cost['items'][0]['title'], $cost['items'][0]['subtitle'], $cost['items'][0]['meta']]);
+        $this->assertSame('$10.00 per month', $cost['items'][1]['title']);
+
+        // personal contracts are their creator's alone, also on someone else's dashboard
+        $this->assertSame([], $this->widget($this->admin, 'contracts_upcoming', ['days' => 365])['items']);
+        $this->assertSame([], $this->widget($this->viewer, 'contracts_cost')['items']);
     }
 
     public function test_sprints_releases_inboxes_links_and_notes(): void

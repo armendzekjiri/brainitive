@@ -14,6 +14,7 @@ use App\Models\Ticket;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Boards\SprintReport;
+use App\Support\Contracts\Contracts;
 use App\Support\Filters\FilterFields;
 use App\Support\Filters\FilterParser;
 use App\Support\Filters\FilterPrinter;
@@ -26,6 +27,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 
 /**
@@ -376,6 +378,41 @@ final class WidgetData
         ])->all();
 
         return ['kind' => 'list', 'items' => $items, 'empty' => 'No leads yet.'];
+    }
+
+    // ── contracts ─────────────────────────────────────────────────────────
+
+    public function contractsUpcoming(array $s): array
+    {
+        $upcoming = Contracts::upcoming($this->user, $this->workspace, (int) ($s['days'] ?? 60));
+        $items = $upcoming->take((int) ($s['limit'] ?? 8))->map(function (array $contract) {
+            $days = $contract['days_to_act'] ?? null;
+
+            return [
+                'title' => $contract['name'],
+                'subtitle' => $contract['provider'] ?? null,
+                'url' => $contract['show_url'] ?? route('contracts.index', $this->workspace->slug),
+                'meta' => ! empty($contract['auto_renews']) ? 'Renews' : 'Ends',
+                // the day to act: the last day to cancel, or the day it ends
+                'date' => $contract['act_by'] ?? $contract['end_date'] ?? null,
+                'tone' => is_numeric($days) && (int) $days <= 7 ? 'danger' : null,
+            ];
+        })->values()->all();
+
+        return ['kind' => 'list', 'items' => $items, 'total' => $upcoming->count(), 'empty' => 'No contract needs a decision soon.', 'more' => ['label' => 'Contracts', 'url' => route('contracts.index', $this->workspace->slug)]];
+    }
+
+    public function contractsCost(array $s): array
+    {
+        $summary = Contracts::costSummary($this->user, $this->workspace);
+        // one row per currency: amounts in different currencies are never added up
+        $items = array_map(fn (array $total) => [
+            'title' => Number::currency((float) $total['monthly'], $total['currency']).' per month',
+            'subtitle' => Number::currency((float) $total['yearly'], $total['currency']).' per year',
+            'meta' => $total['contracts'].' '.Str::plural('contract', (int) $total['contracts']),
+        ], $summary['totals']);
+
+        return ['kind' => 'list', 'items' => $items, 'empty' => 'No running contract with a price yet.', 'more' => ['label' => 'Contracts', 'url' => route('contracts.index', $this->workspace->slug)]];
     }
 
     // ── other ─────────────────────────────────────────────────────────────

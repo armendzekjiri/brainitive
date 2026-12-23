@@ -33,6 +33,7 @@ end. Widgets that need a choice first, such as a filter or a board, open their s
 | People | Workload |
 | Inboxes | Unread notifications, Capture inbox, Documents inbox |
 | Customers | Open tickets, New leads |
+| Contracts | Contracts to act on, Contract costs |
 | Other | Quick links, Note |
 
 A dashboard holds up to 30 widgets.
