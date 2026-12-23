@@ -7,7 +7,6 @@ use App\Models\ContractCollection;
 use App\Models\Document;
 use App\Models\User;
 use App\Models\Workspace;
-use App\Support\Contracts\ContractCategories;
 use App\Support\Contracts\Contracts;
 use App\Support\Contracts\ContractTerms;
 use Illuminate\Http\RedirectResponse;
@@ -18,9 +17,10 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Contracts (v1.56.0): the contracts and subscriptions of a workspace — what they cost, when they renew or end,
- * by when they must be cancelled. One page: the overview, collections and categories, the list; a contract is
- * added and edited in a dialog. `show` is the same page with that contract open (links from reminders and search).
+ * Contracts & warranties (v1.56.0): what runs in a workspace — contracts and subscriptions (when they renew or
+ * end, by when they must be cancelled, what they cost) and warranties (until when they hold). One page: the
+ * overview, the places (personal, collections) and the kind filter, the list; an entry is added and edited in a
+ * dialog. `show` is the same page with that entry open (links from reminders and search).
  */
 class ContractController extends Controller
 {
@@ -61,10 +61,10 @@ class ContractController extends Controller
             $active = $collections->firstWhere('uuid', strtolower($in));
             abort_if($active === null, 404);
         }
-        $category = $opened ? '' : $text('category');
+        $kind = $opened ? '' : $text('kind');
         $filters = [
             'in' => $in,
-            'category' => isset(ContractCategories::ALL[$category]) ? $category : '',
+            'kind' => in_array($kind, Contract::KINDS, true) ? $kind : '',
             'q' => $opened ? '' : mb_substr($text('q'), 0, 200),
         ];
 
@@ -74,13 +74,14 @@ class ContractController extends Controller
         // the overview is about the open place (all, personal, a collection), whatever the list is filtered by
         $place = Contracts::listed($workspace, $user, ['in' => $in], $active)->get([...Contracts::COST_COLUMNS, 'notice_days']);
         $upcomingIds = $place->filter(fn (Contract $c) => ContractTerms::of($c, $today)->needsAttention(Contracts::ATTENTION_DAYS))->pluck('id');
+        // what stops running soon: warranties, and contracts that do not renew themselves
+        $ending = $place->filter(fn (Contract $c) => ContractTerms::of($c, $today)->endsWithin(Contracts::ATTENTION_DAYS))->countBy('kind');
         $upcoming = collect(Contracts::present(Contract::query()->whereIn('id', $upcomingIds)->get(), $user, $workspace, $today))
             ->sortBy([['act_by', 'asc'], ['name', 'asc']])->values();
 
         $visible = fn () => Contract::query()->where('workspace_id', $workspace->id)->visibleTo($user);
         $counts = $visible()->whereNotNull('collection_id')->selectRaw('collection_id, count(*) as n')->groupBy('collection_id')->pluck('n', 'collection_id');
         $personal = Contract::query()->where('workspace_id', $workspace->id)->whereNull('collection_id')->where('created_by', $user->id)->count();
-        $perCategory = $visible()->selectRaw('category, count(*) as n')->groupBy('category')->pluck('n', 'category')->map(fn ($n) => (int) $n)->all();
 
         $canCreate = $user->can('create', [ContractCollection::class, $workspace]);
         $manages = $active !== null && ($access[$active->id] ?? null) === 'manager';
@@ -93,11 +94,16 @@ class ContractController extends Controller
             'truncated' => $truncated,
             'opened' => $opened ? Contracts::present($opened->newCollection([$opened]), $user, $workspace, $today)[0] : null,
             'collections' => $collections->map(fn (ContractCollection $c) => self::presentCollection($c, $access[$c->id] ?? 'viewer', (int) ($counts[$c->id] ?? 0)))->values(),
-            'categories' => ContractCategories::forPage($perCategory),
             'currencies' => Contracts::currencies(),
-            'counts' => ['personal' => $personal, 'all' => $personal + (int) $counts->sum()],
+            'counts' => [
+                'personal' => $personal,
+                'all' => $personal + (int) $counts->sum(),
+                // of the open place: what the kind filter would show
+                'kinds' => ['contract' => $place->where('kind', Contract::CONTRACT)->count(), 'warranty' => $place->where('kind', Contract::WARRANTY)->count()],
+            ],
             'summary' => [
-                ...Arr::only(Contracts::summarize($place, $today), ['running', 'totals']),
+                ...Arr::only(Contracts::summarize($place, $today), ['running', 'warranties', 'totals']),
+                'ending' => ['contracts' => (int) ($ending[Contract::CONTRACT] ?? 0), 'warranties' => (int) ($ending[Contract::WARRANTY] ?? 0)],
                 'upcoming' => $upcoming->take(self::UPCOMING_SHOWN)->values(),
                 'upcoming_count' => $upcoming->count(),
                 'days' => Contracts::ATTENTION_DAYS,
@@ -114,7 +120,8 @@ class ContractController extends Controller
             ],
             // the currency of the contract this person added last: most people have one
             'defaultCurrency' => Contract::query()->where('workspace_id', $workspace->id)->where('created_by', $user->id)->latest('id')->value('currency') ?? 'EUR',
-            // for the "scanned contract" picker, asked for when the dialog opens: documents the user may open
+            'reminderDefaults' => Contracts::REMINDER_DEFAULTS,
+            // for the "scanned contract" / "receipt" picker, asked for when the dialog opens: documents the user may open
             'documentChoices' => Inertia::optional(fn () => Document::query()->where('workspace_id', $workspace->id)->visibleTo($user)
                 ->latest('id')->limit(self::DOCUMENT_CHOICES)->get(['uuid', 'title'])
                 ->map(fn (Document $d) => ['uuid' => $d->uuid, 'title' => $d->title])->values()),
@@ -164,7 +171,32 @@ class ContractController extends Controller
             $contract->update($changes);
         }
 
-        return back()->with('success', 'Contract saved');
+        return back()->with('success', $contract->isWarranty() ? 'Warranty saved' : 'Contract saved');
+    }
+
+    /** "Stop reminding me": no more reminders for the term that runs today. The next term reminds again. */
+    public function stopReminders(Request $request, Workspace $workspace, Contract $contract): RedirectResponse
+    {
+        $this->visible($request, $workspace, $contract);
+        $this->authorize('stopReminders', $contract);
+
+        $end = ContractTerms::of($contract, ContractTerms::todayFor($request->user()))->endDate();
+        if ($end === null) {
+            return back()->withErrors(['reminders' => 'Without an end date there are no reminders to stop.']);
+        }
+        $contract->update(['reminders_stopped_for' => $end->toDateString()]);
+
+        return back()->with('success', 'Reminders stopped for this term');
+    }
+
+    public function resumeReminders(Request $request, Workspace $workspace, Contract $contract): RedirectResponse
+    {
+        $this->visible($request, $workspace, $contract);
+        $this->authorize('stopReminders', $contract);
+
+        $contract->update(['reminders_stopped_for' => null]);
+
+        return back()->with('success', 'Reminders are on again');
     }
 
     public function destroy(Request $request, Workspace $workspace, Contract $contract): RedirectResponse
@@ -175,7 +207,7 @@ class ContractController extends Controller
         $in = $contract->collection?->uuid ?? 'personal';
         $contract->delete();
 
-        return redirect()->route('contracts.index', [$workspace->slug, 'in' => $in])->with('success', 'Contract deleted');
+        return redirect()->route('contracts.index', [$workspace->slug, 'in' => $in])->with('success', $contract->isWarranty() ? 'Warranty deleted' : 'Contract deleted');
     }
 
     /** 404 for a contract of another workspace or one the user may not open (its existence stays unknown). */

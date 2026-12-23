@@ -17,10 +17,15 @@ class ContractFactory extends Factory
     {
         return [
             'workspace_id' => Workspace::factory(),
+            'kind' => Contract::CONTRACT,
             'name' => fake()->unique()->words(2, true),
-            'category' => 'other',
             'currency' => 'EUR',
             'auto_renews' => false,
         ];
+    }
+
+    public function warranty(): static
+    {
+        return $this->state(fn () => ['kind' => Contract::WARRANTY]);
     }
 }

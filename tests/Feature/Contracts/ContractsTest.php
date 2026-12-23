@@ -16,7 +16,10 @@ class ContractsTest extends ContractsTestCase
     {
         $this->add($this->editor, [
             'provider' => 'Hetzner', 'reference' => 'K-0815', 'amount' => '12.90', 'currency' => 'eur', 'cycle_months' => 1,
-            'start_date' => '2026-01-14', 'end_date' => '2027-01-14', 'auto_renews' => true, 'notice_days' => 30, 'reminder_days' => 14,
+            'start_date' => '2026-01-14', 'end_date' => '2027-01-14', 'auto_renews' => true, 'notice_days' => 30,
+            'reminder_amount' => 2, 'reminder_unit' => 'weeks', 'reminder_repeat_days' => 3, 'reminder_times' => 5,
+            // there are no categories (any more): what is sent as one is not kept anywhere
+            'category' => 'hosting',
             'url' => 'https://console.hetzner.cloud', 'payment_method' => 'SEPA', 'notes' => 'CX32, Falkenstein',
         ])->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success', '“Hetzner server” added');
 
@@ -24,18 +27,24 @@ class ContractsTest extends ContractsTestCase
         $this->assertNull($contract->collection_id);
         $this->assertSame($this->editor->id, $contract->created_by);
         $this->assertSame(
-            ['Hetzner server', 'Hetzner', 'hosting', 'K-0815', '12.90', 'EUR', 1, '2026-01-14', '2027-01-14', true, 30, 14, null, 'https://console.hetzner.cloud', 'SEPA', 'CX32, Falkenstein'],
-            [$contract->name, $contract->provider, $contract->category, $contract->reference, $contract->amount, $contract->currency, $contract->cycle_months,
-                $contract->start_date->toDateString(), $contract->end_date->toDateString(), $contract->auto_renews, $contract->notice_days, $contract->reminder_days,
+            ['contract', 'Hetzner server', 'Hetzner', 'K-0815', '12.90', 'EUR', 1, '2026-01-14', '2027-01-14', true, 30, [2, 'weeks', 3, 5], null, 'https://console.hetzner.cloud', 'SEPA', 'CX32, Falkenstein'],
+            [$contract->kind, $contract->name, $contract->provider, $contract->reference, $contract->amount, $contract->currency, $contract->cycle_months,
+                $contract->start_date->toDateString(), $contract->end_date->toDateString(), $contract->auto_renews, $contract->notice_days,
+                [$contract->reminder_amount, $contract->reminder_unit, $contract->reminder_repeat_days, $contract->reminder_times],
                 $contract->cancelled_at, $contract->url, $contract->payment_method, $contract->notes],
         );
+        $this->assertArrayNotHasKey('category', $contract->fresh()->getAttributes());
 
         $this->actingAs($this->editor)->get(route('contracts.index', $this->workspace->slug))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Contracts/Index')
             ->where('today', '2026-12-23')
-            ->where('counts', ['personal' => 1, 'all' => 1])
+            ->where('counts.personal', 1)->where('counts.all', 1)
             ->has('contracts', 1)
             ->where('contracts.0.name', 'Hetzner server')
+            ->where('contracts.0.kind', 'contract')
+            ->missing('contracts.0.category')->missing('categories')
+            // act by 15 Dec, first reminder two weeks before: 1 Dec, then every 3 days — the fifth on the 13th; all past today
+            ->where('contracts.0.reminders', ['total' => 5, 'sent' => 0, 'first_on' => '2026-12-01', 'next_on' => null, 'stopped' => false])
             ->where('contracts.0.amount', 12.9)
             ->where('contracts.0.status', 'active')
             ->where('contracts.0.end_date', '2027-01-14')
@@ -43,11 +52,10 @@ class ContractsTest extends ContractsTestCase
             ->where('contracts.0.monthly_cost', 12.9)
             ->where('contracts.0.yearly_cost', 154.8)
             ->where('contracts.0.collection', null)
-            ->where('contracts.0.can', ['update' => true, 'personal' => true])
+            ->where('contracts.0.can', ['update' => true, 'personal' => true, 'stop' => true])
             ->where('contracts.0.show_url', route('contracts.show', [$this->workspace->slug, $contract->uuid]))
-            ->where('categories.1.key', 'hosting')->where('categories.1.label', 'Hosting')->where('categories.1.contracts_count', 1)
-            ->where('categories.2.label', 'Software & AI')->where('categories.2.icon', 'Sparkles')
-            ->has('categories', 11)
+            ->where('counts.kinds', ['contract' => 1, 'warranty' => 0])
+            ->where('reminderDefaults', ['reminder_amount' => 3, 'reminder_unit' => 'months', 'reminder_repeat_days' => 3, 'reminder_times' => 5])
             ->where('can', ['create' => true, 'add' => true])
             ->where('defaultCurrency', 'EUR')
             ->where('opened', null)
@@ -55,12 +63,12 @@ class ContractsTest extends ContractsTestCase
             ->missing('documentChoices'));
     }
 
-    public function test_only_a_name_and_a_category_are_needed(): void
+    public function test_only_a_name_and_the_kind_are_needed(): void
     {
-        $this->add($this->editor, ['name' => 'Spotify', 'category' => 'streaming'])->assertSessionHasNoErrors();
+        $this->add($this->editor, ['name' => 'Spotify'])->assertSessionHasNoErrors();
 
-        $contract = Contract::sole();
-        $this->assertSame(['Spotify', 'streaming', null, 'EUR', null, null, false], [$contract->name, $contract->category, $contract->amount, $contract->fresh()->currency, $contract->cycle_months, $contract->end_date, $contract->fresh()->auto_renews]);
+        $contract = Contract::sole()->fresh();
+        $this->assertSame(['contract', 'Spotify', null, 'EUR', null, null, false, null, 1], [$contract->kind, $contract->name, $contract->amount, $contract->currency, $contract->cycle_months, $contract->end_date, $contract->auto_renews, $contract->reminder_amount, $contract->reminder_times]);
     }
 
     public function test_viewers_and_outsiders_cannot_add_contracts(): void
@@ -70,7 +78,7 @@ class ContractsTest extends ContractsTestCase
         $this->add($this->viewer, ['name' => '', 'amount' => 'abc'])->assertForbidden();
         $this->add($this->outsider)->assertForbidden();
         $this->post(route('logout'));
-        $this->post(route('contracts.store', $this->workspace->slug), ['name' => 'x', 'category' => 'other'])->assertRedirect(route('login'));
+        $this->post(route('contracts.store', $this->workspace->slug), ['name' => 'x', 'kind' => 'contract'])->assertRedirect(route('login'));
         $this->assertSame(0, Contract::count());
 
         $this->assertFalse($this->page($this->viewer)['can']['create']);
@@ -82,8 +90,8 @@ class ContractsTest extends ContractsTestCase
 
         $refused(['name' => ''], 'name');
         $refused(['name' => str_repeat('n', 161)], 'name');
-        $refused(['category' => 'cars'], 'category');
-        $refused(['category' => null], 'category');
+        $refused(['kind' => 'lease'], 'kind');
+        $refused(['kind' => null], 'kind');
         foreach (['-1', 'abc', '1.234', '10000000000', ['12']] as $amount) {
             $refused(['amount' => $amount], 'amount');
         }
@@ -99,8 +107,16 @@ class ContractsTest extends ContractsTestCase
         $refused(['start_date' => '2026-02-01', 'end_date' => '2026-01-31'], 'end_date');
         $refused(['notice_days' => -1], 'notice_days');
         $refused(['notice_days' => 3651], 'notice_days');
-        $refused(['reminder_days' => 366], 'reminder_days');
-        $refused(['reminder_days' => 1.5], 'reminder_days');
+        foreach ([0, 1000, 1.5, 'soon'] as $amount) {
+            $refused(['reminder_amount' => $amount], 'reminder_amount');
+        }
+        $refused(['reminder_amount' => 3, 'reminder_unit' => 'years'], 'reminder_unit');
+        foreach ([0, 91, 'daily'] as $every) {
+            $refused(['reminder_amount' => 3, 'reminder_repeat_days' => $every], 'reminder_repeat_days');
+        }
+        foreach ([0, 21, -1] as $times) {
+            $refused(['reminder_amount' => 3, 'reminder_times' => $times], 'reminder_times');
+        }
         foreach (['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'ftp://example.com/x', 'console.hetzner.cloud', '//evil.test'] as $url) {
             $refused(['url' => $url], 'url');
         }
@@ -110,25 +126,29 @@ class ContractsTest extends ContractsTestCase
         $this->assertSame(0, Contract::count());
 
         // the edges that are fine: no cost, a free contract, the same day, an http link, lower-case currency
-        $this->add($this->editor, ['amount' => '0', 'currency' => 'usd', 'cycle_months' => 24, 'start_date' => '2026-01-01', 'end_date' => '2026-01-01', 'url' => 'http://intranet.example/contracts?id=7', 'notice_days' => 0, 'reminder_days' => 0])
+        $this->add($this->editor, ['amount' => '0', 'currency' => 'usd', 'cycle_months' => 24, 'start_date' => '2026-01-01', 'end_date' => '2026-01-01', 'url' => 'http://intranet.example/contracts?id=7', 'notice_days' => 0, 'reminder_amount' => 999, 'reminder_repeat_days' => 90, 'reminder_times' => 20])
             ->assertSessionHasNoErrors();
-        $this->assertSame(['0.00', 'USD', 24], [Contract::sole()->amount, Contract::sole()->currency, Contract::sole()->cycle_months]);
+        // a reminder without a unit counts in days
+        $this->assertSame(['0.00', 'USD', 24, 'days'], [Contract::sole()->amount, Contract::sole()->currency, Contract::sole()->cycle_months, Contract::sole()->reminder_unit]);
     }
 
     public function test_a_change_sends_only_what_changes_and_is_checked_against_what_is_stored(): void
     {
-        $contract = $this->contract($this->editor, null, ['name' => 'Domain', 'category' => 'domains', 'amount' => 15, 'cycle_months' => 12, 'start_date' => '2026-03-01', 'end_date' => '2027-03-01', 'notes' => 'keep']);
+        $contract = $this->contract($this->editor, null, ['name' => 'Domain', 'amount' => 15, 'cycle_months' => 12, 'start_date' => '2026-03-01', 'end_date' => '2027-03-01', 'notes' => 'keep']);
 
         $this->change($this->editor, $contract, ['cancelled_at' => '2026-12-23'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame(['Domain', 'domains', '15.00', 12, '2027-03-01', 'keep', '2026-12-23'], [
-            $contract->fresh()->name, $contract->fresh()->category, $contract->fresh()->amount, $contract->fresh()->cycle_months,
+        $this->assertSame(['Domain', 'contract', '15.00', 12, '2027-03-01', 'keep', '2026-12-23'], [
+            $contract->fresh()->name, $contract->fresh()->kind, $contract->fresh()->amount, $contract->fresh()->cycle_months,
             $contract->fresh()->end_date->toDateString(), $contract->fresh()->notes, $contract->fresh()->cancelled_at->toDateString(),
         ]);
 
-        // a field that is sent empty is emptied; the name and the category cannot be
+        // what an entry is, is said once: a change cannot turn a contract into a warranty
+        $this->change($this->editor, $contract, ['kind' => 'warranty', 'notes' => 'keep'])->assertSessionHasNoErrors();
+        $this->assertSame('contract', $contract->fresh()->kind);
+        // a field that is sent empty is emptied; the name cannot be
         $this->change($this->editor, $contract, ['cancelled_at' => null, 'amount' => null, 'notes' => null])->assertSessionHasNoErrors();
         $this->assertSame([null, null, null], [$contract->fresh()->cancelled_at, $contract->fresh()->amount, $contract->fresh()->notes]);
-        $this->change($this->editor, $contract, ['name' => '', 'category' => ''])->assertSessionHasErrors(['name', 'category']);
+        $this->change($this->editor, $contract, ['name' => ''])->assertSessionHasErrors('name');
         // an empty currency keeps the stored one (the column is never empty)
         $this->change($this->editor, $contract, ['currency' => null])->assertSessionHasNoErrors();
         $this->assertSame('EUR', $contract->fresh()->currency);
@@ -143,7 +163,7 @@ class ContractsTest extends ContractsTestCase
 
     public function test_a_personal_contract_is_hidden_even_from_the_workspace_admin(): void
     {
-        $contract = $this->contract($this->editor, null, ['name' => 'Health insurance', 'category' => 'insurance', 'amount' => 420, 'cycle_months' => 1]);
+        $contract = $this->contract($this->editor, null, ['name' => 'Health insurance', 'amount' => 420, 'cycle_months' => 1]);
         $show = route('contracts.show', [$this->workspace->slug, $contract->uuid]);
 
         $this->actingAs($this->editor)->get($show)->assertOk()->assertInertia(fn (Assert $page) => $page
@@ -153,7 +173,8 @@ class ContractsTest extends ContractsTestCase
             $this->change($other, $contract, ['name' => 'x'])->assertNotFound();
             $this->actingAs($other)->delete(route('contracts.destroy', [$this->workspace->slug, $contract->uuid]))->assertNotFound();
             $page = $this->page($other);
-            $this->assertSame([[], 0, [], 0], [$page['contracts'], $page['counts']['all'], $page['summary']['totals'], $page['categories'][4]['contracts_count']]);
+            $this->assertSame([[], 0, [], 0, 0], [$page['contracts'], $page['counts']['all'], $page['summary']['totals'], $page['summary']['running'], $page['counts']['kinds']['contract']]);
+            $this->actingAs($other)->post(route('contracts.reminders.stop', [$this->workspace->slug, $contract->uuid]))->assertNotFound();
             $this->assertSame([], $this->page($other, ['in' => 'personal'])['contracts']);
             $this->assertSame([], $this->page($other, ['q' => 'health'])['contracts']);
         }
@@ -299,7 +320,7 @@ class ContractsTest extends ContractsTestCase
         $this->assertSame(0, Contract::count());
 
         $team = $this->collection($this->editor, 'workspace', 'Office');
-        $this->add($this->editor, ['name' => 'Office lease', 'category' => 'rent', 'document' => $scan->uuid], $team)->assertSessionHasNoErrors();
+        $this->add($this->editor, ['name' => 'Office lease', 'document' => $scan->uuid], $team)->assertSessionHasNoErrors();
         $contract = Contract::sole();
         $this->assertSame($scan->id, $contract->document_id);
 
@@ -336,21 +357,29 @@ class ContractsTest extends ContractsTestCase
         $this->assertNull($contract->fresh()->document_id);
     }
 
-    public function test_the_list_filters_by_place_category_and_words(): void
+    public function test_the_list_filters_by_place_kind_and_words(): void
     {
         $collection = $this->collection($this->editor);
-        $this->contract($this->editor, $collection, ['name' => 'Cloud server', 'provider' => 'Hetzner', 'category' => 'hosting', 'reference' => 'K-0815', 'end_date' => '2027-03-01']);
-        $this->contract($this->editor, $collection, ['name' => 'example.com', 'provider' => 'INWX', 'category' => 'domains', 'notes' => 'Renew with the 100% discount code', 'end_date' => '2027-01-10', 'auto_renews' => true]);
-        $this->contract($this->editor, null, ['name' => 'Spotify', 'category' => 'streaming']);
-        $this->contract($this->editor, null, ['name' => 'Old phone plan', 'category' => 'telecom', 'end_date' => '2026-06-30']);
+        $this->contract($this->editor, $collection, ['name' => 'Cloud server', 'provider' => 'Hetzner', 'reference' => 'K-0815', 'end_date' => '2027-03-01']);
+        $this->contract($this->editor, $collection, ['name' => 'example.com', 'provider' => 'INWX', 'notes' => 'Renew with the 100% discount code', 'end_date' => '2027-01-10', 'auto_renews' => true]);
+        $this->contract($this->editor, null, ['name' => 'Spotify']);
+        $this->contract($this->editor, null, ['name' => 'Old phone plan', 'end_date' => '2026-06-30']);
+        $this->warranty($this->editor, $collection, ['name' => 'Dishwasher', 'provider' => 'Bosch', 'end_date' => '2027-02-01']);
+        $this->warranty($this->editor, null, ['name' => 'Old toaster', 'end_date' => '2026-01-01']);
         $names = fn (array $query) => array_column($this->page($this->editor, $query)['contracts'], 'name');
 
         // what needs a decision first, open-ended ones after that, ended ones last
-        $this->assertSame(['example.com', 'Cloud server', 'Spotify', 'Old phone plan'], $names([]));
-        $this->assertSame(['Spotify', 'Old phone plan'], $names(['in' => 'personal']));
-        $this->assertSame(['example.com', 'Cloud server'], $names(['in' => $collection->uuid]));
-        $this->assertSame(['Cloud server'], $names(['category' => 'hosting']));
-        $this->assertSame([], $names(['category' => 'hosting', 'in' => 'personal']));
+        $this->assertSame(['example.com', 'Dishwasher', 'Cloud server', 'Spotify', 'Old phone plan', 'Old toaster'], $names([]));
+        $this->assertSame(['Spotify', 'Old phone plan', 'Old toaster'], $names(['in' => 'personal']));
+        $this->assertSame(['example.com', 'Dishwasher', 'Cloud server'], $names(['in' => $collection->uuid]));
+        // the kind filter, alone and with a place and words
+        $this->assertSame(['example.com', 'Cloud server', 'Spotify', 'Old phone plan'], $names(['kind' => 'contract']));
+        $this->assertSame(['Dishwasher', 'Old toaster'], $names(['kind' => 'warranty']));
+        $this->assertSame(['Old toaster'], $names(['kind' => 'warranty', 'in' => 'personal']));
+        $this->assertSame(['Dishwasher'], $names(['kind' => 'warranty', 'q' => 'bosch']));
+        $this->assertSame([], $names(['kind' => 'contract', 'q' => 'bosch']));
+        // categories are gone: the old filter is no filter
+        $this->assertCount(6, $names(['category' => 'hosting']));
         $this->assertSame(['Cloud server'], $names(['q' => 'HETZNER']));
         $this->assertSame(['Cloud server'], $names(['q' => 'k-0815']));
         $this->assertSame(['example.com'], $names(['q' => 'discount']));
@@ -359,12 +388,12 @@ class ContractsTest extends ContractsTestCase
         $this->assertSame(['Spotify'], $names(['q' => 'spot', 'in' => 'personal']));
 
         $page = $this->page($this->editor);
-        $this->assertSame(['personal' => 2, 'all' => 4], $page['counts']);
-        $this->assertSame(2, $page['collections'][0]['contracts_count']);
-        $this->assertEquals(['domains' => 1, 'hosting' => 1, 'streaming' => 1, 'telecom' => 1], array_filter(array_column($page['categories'], 'contracts_count', 'key')));
+        $this->assertSame(['personal' => 3, 'all' => 6, 'kinds' => ['contract' => 4, 'warranty' => 2]], $page['counts']);
+        $this->assertSame(3, $page['collections'][0]['contracts_count']);
         $this->assertFalse($page['truncated']);
-        // category counts only count what the reader may open
-        $this->assertSame([], array_filter(array_column($this->page($this->colleague)['categories'], 'contracts_count', 'key')));
+        // the kind counts are those of the open place, and only of what the reader may open
+        $this->assertSame(['contract' => 2, 'warranty' => 1], $this->page($this->editor, ['in' => $collection->uuid, 'kind' => 'warranty'])['counts']['kinds']);
+        $this->assertSame(['contract' => 0, 'warranty' => 0], $this->page($this->colleague)['counts']['kinds']);
     }
 
     public function test_collections_are_created_shared_and_people_invited(): void
@@ -435,10 +464,11 @@ class ContractsTest extends ContractsTestCase
         $this->actingAs($this->editor)->delete(route('contracts.collections.destroy', [$this->workspace->slug, 'abc']))->assertNotFound();
         $this->actingAs($this->editor)->get(route('contracts.index', [$this->workspace->slug, 'in' => 'abc']))->assertNotFound();
         $this->actingAs($this->editor)->get(route('contracts.show', [$this->workspace->slug, '0b0f8f0e-1111-4222-8333-444455556666']))->assertNotFound();
-        // arrays where words are expected and a category that does not exist are no filter, not an error
-        $this->actingAs($this->editor)->get(route('contracts.index', $this->workspace->slug).'?q[]=x&category[]=y&in[]=z')->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('filters', ['in' => '', 'category' => '', 'q' => '']));
-        $this->assertSame('', $this->page($this->editor, ['category' => 'cars'])['filters']['category']);
+        $this->actingAs($this->editor)->post(route('contracts.reminders.stop', [$this->workspace->slug, 'abc']))->assertNotFound();
+        // arrays where words are expected and a kind that does not exist are no filter, not an error
+        $this->actingAs($this->editor)->get(route('contracts.index', $this->workspace->slug).'?q[]=x&kind[]=y&in[]=z')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('filters', ['in' => '', 'kind' => '', 'q' => '']));
+        $this->assertSame('', $this->page($this->editor, ['kind' => 'lease'])['filters']['kind']);
         $this->post(route('logout'));
         $this->get(route('contracts.index', $this->workspace->slug))->assertRedirect(route('login'));
     }

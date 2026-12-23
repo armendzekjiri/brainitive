@@ -3160,19 +3160,12 @@ export interface DocumentCollectionPerson {
     role: 'viewer' | 'editor';
 }
 
-/* ── Contracts (v1.56.0): contracts and subscriptions ─────────────────────── */
+/* ── Contracts & warranties (v1.56.0) ─────────────────────────────────────── */
 
-/** A built-in category (ContractCategories::ALL). `icon` names a Lucide icon (components/contracts/shared.tsx). */
-export interface ContractCategory {
-    key: string;
-    label: string;
-    icon: string;
-    color: string;
-    /** Only contracts the reader may open are counted. */
-    contracts_count: number;
-}
+/** What an entry is: a contract / subscription, or a warranty. Set when it is created. */
+export type ContractKind = 'contract' | 'warranty';
 
-/** A collection of contracts: the same rules as a document collection. */
+/** A collection of contracts and warranties: the same rules as a document collection. */
 export interface ContractCollectionSummary {
     uuid: string;
     name: string;
@@ -3185,58 +3178,81 @@ export interface ContractCollectionSummary {
     creator: { id: number; name: string } | null;
 }
 
-/** active: running; cancelled: cancelled, the term still runs; ended: over. */
+/** active: running (a warranty: valid); cancelled: cancelled, the term still runs; ended: over (a warranty: expired). */
 export type ContractStatus = 'active' | 'cancelled' | 'ended';
 
 /** Months between two payments; null = paid once. */
 export type ContractCycle = 1 | 3 | 6 | 12 | 24;
 
+export type ContractReminderUnit = 'days' | 'weeks' | 'months';
+
+/** What the reminders of the running term are doing (ContractTerms::toArray). */
+export interface ContractReminders {
+    /** How many this term has; 0 = nothing to remind of (no end date, or it is over). */
+    total: number;
+    /** Which one went out last (1-based); 0 = none yet. */
+    sent: number;
+    first_on: string | null;
+    /** null: none left, or stopped. */
+    next_on: string | null;
+    /** The person chose "Stop reminding me" for this term. */
+    stopped: boolean;
+}
+
 /**
- * A contract as the pages show it (Contracts::present). Days are Y-m-d in the reader's time zone. Everything from
- * `status` to `yearly_cost` is derived on the server (ContractTerms): pages word it, they never compute it.
+ * A contract or warranty as the pages show it (Contracts::present). Days are Y-m-d in the reader's time zone.
+ * `status`, `act_by`, `days_to_*`, the costs and `reminders` are derived on the server (ContractTerms): pages word
+ * them, they never compute them. A warranty has no cycle, renewal, notice period or cancellation.
  */
 export interface ContractSummary {
     uuid: string;
+    kind: ContractKind;
     name: string;
+    /** A warranty: where it was bought. */
     provider: string | null;
-    category: string;
-    /** Customer / contract number. */
+    /** Customer / contract number; a warranty: serial or order number. */
     reference: string | null;
     amount: number | null;
     /** ISO 4217. */
     currency: string;
     cycle_months: ContractCycle | null;
+    /** A warranty: the day it was bought. */
     start_date: string | null;
-    /** The day the term that runs today ends: it expires or renews then. */
+    /** The day the term that runs today ends: it expires or renews then. A warranty: until when it holds. */
     end_date: string | null;
     auto_renews: boolean;
     /** Days before `end_date` by which it must be cancelled. */
     notice_days: number | null;
-    /** Days before `act_by` the person who added it is reminded. */
-    reminder_days: number | null;
     cancelled_at: string | null;
-    /** Portal / login link (http or https only). */
+    /** The first reminder comes so long before `act_by`; null = no reminder. */
+    reminder_amount: number | null;
+    reminder_unit: ContractReminderUnit | null;
+    /** Then every so many days; null = only once. */
+    reminder_repeat_days: number | null;
+    reminder_times: number;
+    /** null without a reminder. */
+    reminders: ContractReminders | null;
+    /** A link (http or https only). */
     url: string | null;
     payment_method: string | null;
     notes: string | null;
     status: ContractStatus;
-    /** The last day to cancel (or the day it ends); null when there is nothing to act on. */
+    /** The last day to cancel, or the day it ends; null when there is nothing to act on. */
     act_by: string | null;
-    remind_on: string | null;
     /** 0 = today, negative = past. */
     days_to_end: number | null;
     days_to_act: number | null;
-    /** null for a one-time payment or without an amount. */
+    /** null for a one-time payment, a warranty, or without an amount. */
     monthly_cost: number | null;
     yearly_cost: number | null;
     /** null = personal: only its creator sees it. */
     collection: { uuid: string; name: string; color: string | null; visibility: DocumentCollectionVisibility } | null;
     creator: { id: number; name: string } | null;
-    /** The scanned contract in Documents; null also when the reader may not open it (`document_hidden`). */
+    /** The scanned contract / receipt in Documents; null also when the reader may not open it (`document_hidden`). */
     document: { uuid: string; title: string; url: string } | null;
     document_hidden: boolean;
-    /** `personal`: the reader added it, so they can take it out of a collection. */
-    can: { update: boolean; personal: boolean };
+    /** `personal`: the reader added it, so they can take it out of a collection. `stop`: they may stop its reminders. */
+    can: { update: boolean; personal: boolean; stop: boolean };
     show_url: string;
 }
 

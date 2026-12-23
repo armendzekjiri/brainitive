@@ -47,13 +47,14 @@ Documents (v1.56.0, paperless archive): uploaded / scanned files on the **privat
 served only after the view policy — no public URL), with title, sender, document date, tags, notes and the text read
 from the file (`documents.text`; read on our own server with pdftotext / tesseract — no external OCR service). Deleted
 at once with the document (no trash). Included in the personal data export (`documents.json`, `files/documents/`).
-Contracts (v1.56.0): contracts and subscriptions a member enters (`contracts`, `contract_collections`): name, provider,
-category, customer / contract number, amount and currency, billing cycle, dates, notice period, portal link, payment
-method (free text — a label such as "card ending 4242", no payment data is processed) and notes; optionally a link to
-one of the workspace's documents. No files of their own. Private contracts of members can be among them (personal ones
-are visible to their creator only, not to workspace admins). Reminders (`contract_reminder`) go to the creator through
-the notification channels they chose. Deleted at once (no trash). Included in the personal data export
-(`contracts.json`, `contract_collections.json`).
+Contracts & warranties (v1.56.0): what a member enters about contracts / subscriptions and warranties (`contracts` with
+`kind` contract | warranty, `contract_collections`): name / product, provider / shop, customer, serial or order number,
+amount and currency, billing cycle, dates, notice period, link, payment method (free text — a label such as "card
+ending 4242", no payment data is processed) and notes; optionally a link to one of the workspace's documents (the
+scan, the receipt). No files of their own. Private things of members can be among them (personal entries are visible
+to their creator only, not to workspace admins). Reminders (`contract_reminder`) go to the creator through the
+notification channels they chose, as often as they set, until they stop them; which reminder went out last is kept on
+the row. Deleted at once (no trash). Included in the personal data export (`contracts.json`, `contract_collections.json`).
 Soft-deleted rows are **never force-deleted** (open item: purge job / documented trash period).
 
 ### 2a. Tools → one-time secret links — C, (b); recipient address (f) (v1.56.0, privacy policy 2.6)

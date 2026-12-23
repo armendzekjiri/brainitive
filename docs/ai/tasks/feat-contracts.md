@@ -1,4 +1,4 @@
-# Contracts: subscriptions and contracts with costs, renewal dates and reminders
+# Contracts & warranties: what runs, when it ends, and reminders before that
 
 **Branch:** feat/contracts (from release/v1.56.0, merged into it locally)
 **Status:** done
@@ -91,6 +91,30 @@ ARCHITECTURE (new module), KNOWLEDGE (what was learned), docs-site `guide/contra
   state, the form and the read-only details render without an error).
 - The reviewer agents (php / frontend / database / security) did not run; the diff was checked by hand against
   `skills/review-checklist.md`.
+
+## Rework 2026-12-23 (branch feat/contracts-warranties): warranties, no categories, repeating reminders
+The owner tried the merged version: "it's more to know what is running", "why categories when we have collections?",
+warranties belong here, and reminders should repeat until stopped.
+- **Kinds:** `contracts.kind` contract | warranty; one dialog, the kind decides fields and labels; "New contract" and
+  "New warranty"; a kind filter in the rail (`?kind=`). A warranty: product, bought from, bought on, warranty until,
+  price, serial / order number, receipt, notes, reminder — no cycle, renewal, notice period or cancellation.
+- **Categories removed** everywhere (column, `ContractCategories`, rail, filter, glyphs, search keywords, export,
+  quick starts). Rows: an icon by kind in the collection's colour.
+- **Overview:** Running (contracts running, warranties valid; cost as one secondary line) · Ending in the next 60 days
+  · Next to act on. `Contracts::costSummary()` keeps its keys and adds `warranties`.
+- **Reminders:** `reminder_days` → `reminder_amount` + `reminder_unit`, `reminder_repeat_days`, `reminder_times`
+  (form default 3 months / every 3 days / 5 times); "Stop reminding me" / "Remind me again"
+  (`contracts.reminders.stop|resume`, POST; the creator or whoever may update); per-term state on the row
+  (`reminders_stopped_for`, `last_reminder_for`, `last_reminder_number`); one reminder per entry and run, the latest
+  due, numbered "Reminder 2 of 5"; warranty wording.
+- **Migration changed in place** (unreleased): `contracts` + `kind`; − `category`; − `reminder_days`;
+  + `reminder_amount`, `reminder_unit`, `reminder_repeat_days`, `reminder_times`, `reminders_stopped_for`,
+  `last_reminder_for`, `last_reminder_number`.
+- **Dashboard:** `WidgetData::contractsUpcoming` says "Warranty ends" for a warranty; `Contracts::upcoming()` rows carry `kind`.
+- **Verified:** `tests/Feature/Contracts` 41 tests, `tests/Feature/Dashboard`, Search, Documents, the notification
+  contract / email template / preview tests and `DataExportTest` green on `brainitive_test_contracts`; Pint and tsc
+  green. **Not run:** the e2e journeys (rewritten for the new UI, plus a warranty journey), the full suite, the build;
+  the page was only smoke-rendered on the server, not opened in a browser.
 
 ## Open questions
 - Should reminders also go to the managers of a shared collection, not only to the contract's creator?

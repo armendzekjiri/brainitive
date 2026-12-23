@@ -217,10 +217,13 @@ class DashboardTest extends TestCase
         $mine(['name' => 'Hetzner server', 'provider' => 'Hetzner', 'amount' => 30, 'currency' => 'EUR', 'cycle_months' => 1, 'end_date' => '2026-12-28', 'auto_renews' => true]);
         $mine(['name' => 'Domain', 'amount' => 24, 'currency' => 'EUR', 'cycle_months' => 12, 'end_date' => '2027-11-01', 'auto_renews' => true]);
         $mine(['name' => 'US tool', 'amount' => 10, 'currency' => 'USD', 'cycle_months' => 1, 'end_date' => null]);
+        // a warranty: something to act on when it ends, never a running cost
+        $mine(['kind' => Contract::WARRANTY, 'name' => 'Dishwasher', 'provider' => 'Bosch', 'amount' => 499, 'currency' => 'EUR', 'end_date' => '2027-01-05']);
 
         $upcoming = $this->widget($this->editor, 'contracts_upcoming');
-        $this->assertSame(['list', 1, ['Hetzner server'], 'Hetzner', '2026-12-28', 'danger'], [$upcoming['kind'], $upcoming['total'], array_column($upcoming['items'], 'title'), $upcoming['items'][0]['subtitle'], $upcoming['items'][0]['date'], $upcoming['items'][0]['tone']]);
-        $this->assertCount(2, $this->widget($this->editor, 'contracts_upcoming', ['days' => 365])['items']);
+        $this->assertSame(['list', 2, ['Hetzner server', 'Dishwasher'], 'Hetzner', '2026-12-28', 'danger'], [$upcoming['kind'], $upcoming['total'], array_column($upcoming['items'], 'title'), $upcoming['items'][0]['subtitle'], $upcoming['items'][0]['date'], $upcoming['items'][0]['tone']]);
+        $this->assertSame([['Renews', 'Warranty ends'], '2027-01-05'], [array_column($upcoming['items'], 'meta'), $upcoming['items'][1]['date']]);
+        $this->assertCount(3, $this->widget($this->editor, 'contracts_upcoming', ['days' => 365])['items']);
 
         $cost = $this->widget($this->editor, 'contracts_cost');
         $this->assertSame(['€32.00 per month', '€384.00 per year', '2 contracts'], [$cost['items'][0]['title'], $cost['items'][0]['subtitle'], $cost['items'][0]['meta']]);

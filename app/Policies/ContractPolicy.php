@@ -26,6 +26,17 @@ class ContractPolicy
         return in_array(self::access($user, $contract), ['manager', 'editor'], true);
     }
 
+    /**
+     * "Stop reminding me" (and switching the reminders on again): the reminders go to the person who added the
+     * entry, so they decide — and so does anyone who may change it.
+     */
+    public function stopReminders(User $user, Contract $contract): bool
+    {
+        $access = self::access($user, $contract);
+
+        return $access !== null && ($contract->created_by === $user->id || in_array($access, ['manager', 'editor'], true));
+    }
+
     private static function access(User $user, Contract $contract): ?string
     {
         if ($contract->collection) {

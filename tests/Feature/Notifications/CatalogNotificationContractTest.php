@@ -116,7 +116,7 @@ class CatalogNotificationContractTest extends TestCase
             new ReviewRequestedNotification($review, $this->editor), // BRAI-80
             new ReviewDecidedNotification($review, 'changes_requested', 'Shorter please', $this->viewer),
             new ReviewCommentedNotification($review, $pageComment, $this->viewer),
-            new ContractReminderNotification(Contract::factory()->create(['workspace_id' => $this->workspace->id, 'created_by' => $this->editor->id, 'name' => 'Hosting [x](y)']), $this->workspace, 'renews on 14 Jan 2027.', 'Hetzner · 12.00 EUR monthly'), // contracts (v1.56.0)
+            new ContractReminderNotification(Contract::factory()->create(['workspace_id' => $this->workspace->id, 'created_by' => $this->editor->id, 'name' => 'Hosting [x](y)']), $this->workspace, '“Hosting [x](y)” renews on 14 Jan 2027.', 'Hetzner · 12.00 EUR monthly', 2, 5), // contracts (v1.56.0)
             new ToolSecretOpenedNotification('Database password [x](y)', now()->subDay()->toIso8601String(), 1, 2, now()->toIso8601String()), // Tools (v1.56.0)
         ];
     }

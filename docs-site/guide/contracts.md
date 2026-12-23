@@ -1,108 +1,138 @@
 ---
-title: Contracts and subscriptions
-description: "Keep track of contracts and subscriptions in Brainitive: what they cost per month and per year, when they renew or end, the last day to cancel, and a reminder before it."
+title: Contracts and warranties
+description: "Keep track of what is running in Brainitive: contracts and subscriptions with their renewal dates and the last day to cancel, warranties with the day they end, and reminders you design yourself."
 order: 82
 ---
 
-# Contracts
+# Contracts and warranties
 
-Contracts keeps track of everything you pay for again and again, and of contracts that end one day: domains, hosting,
-AI and software subscriptions, insurance, phone plans, rent, Spotify. For each one you see who the provider is, what it
-costs, when it renews or ends, and by when you have to cancel. It lives at the workspace level, outside projects. Click
-**Contracts** in the sidebar.
+Contracts & warranties answers one question: what is running, and when does it end? It keeps two kinds of things:
 
-Business and private things can sit side by side: who sees a contract is decided by the collection it is in.
+- **Contracts** – everything that runs until you cancel it or it runs out: domains, hosting, AI and software
+  subscriptions, insurance, phone plans, rent, Spotify.
+- **Warranties** – things you bought, and until when their warranty holds: a laptop, a dishwasher, a bike.
+
+It lives at the workspace level, outside projects. Click **Contracts** in the sidebar. Business and private things can
+sit side by side: who sees an entry is decided by the collection it is in.
 
 ## Add a contract
 
 Click **New contract**. Only the name is needed; add the rest when you know it.
 
-The **quick start** buttons (Domain, Hosting, AI subscription, Streaming, Insurance, Phone plan) set the category and
-how often it is paid, so you only fill in the name and the price.
-
 - **Name** and **Provider** – what it is, and who you pay
-- **Category** – one of the built-in categories: Domains, Hosting, Software & AI, Phone & internet, Insurance,
-  Streaming & media, Utilities, Memberships, Rent & leasing, Banking & finance, Other
 - **Collection** – where it lives and who sees it (see below)
-- **Amount**, **Currency** and **Paid** – monthly, quarterly, every 6 months, yearly, every 2 years, or once
 - **Started on** and **Current term ends on** – the day it renews or expires. With a start date and a billing cycle,
   Brainitive offers the end of the running term with one click
 - **Renews automatically** – on that day a new term starts, until you cancel
 - **Notice period in days** – how long before the end it must be cancelled
-- **Remind me, days before** – see [Reminders](#reminders)
+- **Reminder** – see [Reminders](#reminders)
+- **Amount**, **Currency** and **Paid** – monthly, quarterly, every 6 months, yearly, every 2 years, or once
 - **Customer or contract number**, **Paid with**, **Link to the portal** and **Notes**
 - **Scanned contract** – a document from [Documents](./documents). Only people who can open that document see the link
 
-Click a contract in the list to change it. From its **⋯** menu you can also mark it as cancelled or delete it.
+## Add a warranty
+
+Click **New warranty**.
+
+- **Product** and **Bought from**
+- **Bought on** and **Warranty until** – the last day the warranty holds
+- **Reminder** – see [Reminders](#reminders)
+- **Price** and **Currency**
+- **Serial or order number**, **Link** and **Notes**
+- **Receipt** – a document from [Documents](./documents), for example the scanned invoice
+
+A warranty has no billing cycle, renewal or notice period. An entry stays what it was created as: a contract does not
+become a warranty later.
+
+Click an entry in the list to change it. From its **⋯** menu you can also mark a contract as cancelled, or delete the
+entry.
 
 ## What the list tells you
 
-Each row shows the contract, its provider, what it costs, and what happens next:
+Each row shows the entry, its provider or shop, and what happens next:
 
 | You see | It means |
 |---|---|
-| **Renews in 12 days** | It renews automatically on that day |
+| **Renews in 12 days** | The contract renews automatically on that day |
 | **Cancel by 15 Dec** | It renews automatically and has a notice period: this is the last day to cancel |
-| **Ends in 12 days** | It does not renew: it runs out on that day |
+| **Ends in 12 days** | The contract does not renew: it runs out on that day |
 | **Cancelled, ends 31 Jan** | You marked it as cancelled; it still runs until the end of the term |
-| **Ended 30 Jun** | It is over. Ended contracts stay at the bottom of the list |
+| **Ended 30 Jun** | The contract is over |
+| **Warranty until 14 Mar 2028** | The warranty holds until that day |
+| **Warranty ends in 20 days** | It ends within the next 60 days |
+| **Warranty expired** | It is over |
 
-The contracts that need a decision soonest come first.
+What needs a decision soonest comes first; what is over sinks to the bottom.
 
 An automatically renewing contract moves on by itself: when the term is over, the next one starts and the date moves
 forward by one billing cycle (by a year when the contract is paid once). You never have to update the date by hand.
 
-## What it all costs
+On the left, **Show** switches between everything, only contracts and only warranties.
 
-Above the list you see the total **per month** and **per year** of the running contracts, and what is **next to act
-on** in the coming 60 days. The figures are about the place you have open: everything you can see, your personal
-contracts, or one collection.
+## The overview
 
-- Costs are added up per currency. Brainitive never converts between currencies.
-- A quarterly or yearly price is spread evenly: 30 € per quarter counts as 10 € per month and 120 € per year.
-- One-time payments and ended contracts are not counted. A cancelled contract counts until its term is over.
+Above the list you see, for the place you have open (everything, your personal entries, or one collection):
+
+- **Running** – how many contracts are running and how many warranties are still valid. Below it, as a side note, what
+  the running contracts cost per month and per year.
+- **Ending in the next 60 days** – what stops running soon: warranties, and contracts that do not renew by themselves
+  or that you cancelled.
+- **Next to act on** – what needs a decision first.
+
+Costs are optional and never the point: they are added up per currency (never converted), a quarterly or yearly price
+is spread evenly, and one-time payments, warranties and ended contracts are not counted.
 
 ## Collections
 
-A collection holds contracts that belong together ("IT & subscriptions", "Insurance", "Household") and decides who
-can see them. Click **+** next to **Collections** to create one, and choose who can see it:
+A collection holds entries that belong together ("IT & subscriptions", "Insurance", "Household devices") and decides
+who can see them. Collections are the one way to sort; there are no categories. Click **+** next to **Collections** to
+create one, and choose who can see it:
 
 - **Private** – only you and the people you invite. Workspace admins can also open it.
-- **Everyone in the workspace** – every member can read it; editors can add contracts.
+- **Everyone in the workspace** – every member can read it; editors can add contracts and warranties.
 
 On an empty page Brainitive offers two collections to start with: **IT & subscriptions** for the whole workspace and
 **Private** for yourself and the people you invite.
 
-Open a collection and click **Share** to invite members of the workspace: **Can read** or **Can edit** (add, change
-and delete contracts). **⋯ → Edit collection** renames it or changes who sees it.
+Open a collection and click **Share** to invite members of the workspace: **Can read** or **Can edit**.
+**⋯ → Edit collection** renames it or changes who sees it.
 
-A contract without a collection is **Personal**: only you can see it, not even workspace admins. To share it, edit it
-and choose a collection. A contract has one collection at a time.
+An entry without a collection is **Personal**: only you can see it, not even workspace admins. To share it, edit it
+and choose a collection.
 
-Deleting a collection also deletes the contracts in it. Brainitive tells you how many before you confirm.
+Deleting a collection also deletes what is in it. Brainitive tells you how many entries before you confirm.
 
 ## Reminders
 
-Set **Remind me, days before** and Brainitive reminds you before the last day to act: the last day to cancel when
-there is a notice period, otherwise the day the term ends. For example, a contract that renews on 14 January with a
-notice period of 30 days must be cancelled by 15 December; with a reminder of 14 days you hear about it on 1 December:
+Tick **Remind me** and decide how the reminders come:
+
+- **First reminder** – so many days, weeks or months before the day to act. For a contract that is the last day to
+  cancel (the end of the term minus the notice period); for a warranty it is the day it ends.
+- **How many reminders** and **Every … days** – one reminder, or a series: for example 3 months before, then every
+  3 days, 5 in total. That is also what Brainitive suggests when you switch the reminder on.
 
 > “Hetzner server” renews on 14 Jan 2027. Cancel by 15 Dec 2026.
+>
+> The warranty for “Bosch dishwasher” ends on 14 Mar 2028.
 
-- The reminder goes to the person who added the contract, once per term, in the morning of their own time zone.
-- It arrives in the [inbox](./notifications), and as a push notification or an email if you turned those on for
+- Reminders go to the person who added the entry, in the morning of their own time zone, one at a time. A series says
+  which one it is ("Reminder 2 of 5").
+- They arrive in the [inbox](./notifications), and as a push notification or an email if you turned those on for
   **Reminders & due dates** in your profile.
-- A reminder needs the day the term ends. Cancelled and ended contracts send none.
+- **Stop reminding me** – open the entry (the reminder links to it) and click **Stop reminding me**. That stops the
+  reminders for the running term; **Remind me again** switches them back on. When an automatically renewing contract
+  moves to its next term, its reminders start again by themselves.
+- No reminder comes after the day to act, and none for cancelled or ended entries. A reminder needs the day the term
+  or the warranty ends.
 
-## Find a contract
+## Find an entry
 
-The search box on the Contracts page looks through names, providers, customer and contract numbers and notes. Click a
-category on the left to see only its contracts. Contracts also show up in **⌘K** and on the
-[search page](./search), for the people who may open them.
+The search box on the page looks through names, providers, customer, serial and order numbers and notes. Contracts and
+warranties also show up in **⌘K** and on the [search page](./search), for the people who may open them.
 
 ## Who can do what
 
-| | Read | Add and change contracts | Rename, share, delete the collection |
+| | Read | Add and change entries | Rename, share, delete the collection |
 |---|---|---|---|
 | The person who created the collection | yes | yes | yes |
 | Workspace admins | yes | yes | yes |
@@ -112,12 +142,13 @@ category on the left to see only its contracts. Contracts also show up in **⌘K
 | Workspace editors, collection for everyone | yes | yes | no |
 | Other members, collection for everyone | yes | no | no |
 
-Adding personal contracts needs the workspace role admin or editor.
+Adding personal entries needs the workspace role admin or editor. The reminders of an entry can be stopped by the
+person who added it and by everyone who may change it.
 
 ## Privacy
 
-When someone leaves the workspace, their collections and their personal contracts go to the workspace owner.
+When someone leaves the workspace, their collections and their personal entries go to the workspace owner.
 
-Contracts are part of [your personal data export](./your-profile).
+Contracts and warranties are part of [your personal data export](./your-profile).
 
-The mobile and desktop apps do not show contracts yet; use Brainitive in the browser.
+The mobile and desktop apps do not show them yet; use Brainitive in the browser.
