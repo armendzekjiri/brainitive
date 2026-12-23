@@ -15,6 +15,20 @@ Three things, none of them a feature:
 Also done on the server (not in the repository): `poppler-utils` and `tesseract-ocr` (+ eng, deu) installed, so
 Documents reads text on production and dev; a second basic-auth user for dev.
 
+## What the updates broke, and the fixes (branch `fix/after-framework-update`)
+
+- Quoted text in emails doubled its backslashes (Laravel 12.78 routes `e()` through the mail renderer's
+  encoding): `BrandedMail::htmlText()` escapes with `htmlspecialchars()`.
+- `docs/api/openapi.json` regenerated with the updated Scramble: the same 203 operations, nine refinements.
+
+## Gate (local, 2026-12-23)
+
+- Pint, `tsc`, frontend build, docs-site build, `node --test tests/js/*.test.mjs` (16), realtime tests (71),
+  browser extension (type check, 27 tests, Chrome and Firefox builds): green.
+- PHPUnit (PostgreSQL), full, on the final code: 2,683 passed.
+- e2e (Chromium), full, four shards: 105 + 92 + 98 + 98 = 393 passed.
+- The complete Docker image builds locally from this branch.
+
 ## To confirm after the merge
 
 - The Release workflow on `main` is green and `docker pull` gives 1.56.1.
