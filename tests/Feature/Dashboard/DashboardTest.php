@@ -12,6 +12,7 @@ use App\Models\Release;
 use App\Models\SavedFilter;
 use App\Models\Sprint;
 use App\Models\User;
+use App\Models\Workspace;
 use App\Support\Dashboard\DashboardWidgets;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -62,6 +63,17 @@ class DashboardTest extends TestCase
     public function test_sign_in_leads_to_the_dashboard_of_the_last_workspace(): void
     {
         $this->actingAs($this->editor)->get(route('dashboard'))->assertRedirect(route('dashboard.show', $this->workspace->slug));
+        // with several workspaces: the one of this session, else the one whose dashboard was arranged last, else the first by name
+        $second = Workspace::factory()->create(['owner_id' => $this->editor->id, 'name' => 'AAA first by name']);
+        $second->addUser($this->editor, 'admin');
+        $this->actingAs($this->editor)->get(route('dashboard'))->assertRedirect(route('dashboard.show', $second->slug));
+        $this->layout($this->editor, []);
+        $this->flushSession();
+        $this->actingAs($this->editor)->get(route('dashboard'))->assertRedirect(route('dashboard.show', $this->workspace->slug));
+        $this->actingAs($this->editor)->withSession(['last_sidebar_workspace_slug' => $second->slug])->get(route('dashboard'))->assertRedirect(route('dashboard.show', $second->slug));
+        // a workspace the person was removed from is no destination, whatever the session says
+        $second->removeUser($this->editor);
+        $this->actingAs($this->editor)->withSession(['last_sidebar_workspace_slug' => $second->slug])->get(route('dashboard'))->assertRedirect(route('dashboard.show', $this->workspace->slug));
         $this->actingAs(User::factory()->create())->get(route('dashboard'))->assertRedirect(route('workspaces.index'));
         $this->post(route('logout'));
         $this->get(route('dashboard'))->assertRedirect(route('login'));
@@ -233,6 +245,12 @@ class DashboardTest extends TestCase
         $this->assertSame('setup', $this->widget($this->editor, 'sprint')['kind']);
         $progress = $this->widget($this->editor, 'sprint', ['board' => $this->board->id]);
         $this->assertSame(['progress', 1, 2, 'issues', 'Sprint 9', '5 days left'], [$progress['kind'], $progress['done'], $progress['total'], $progress['unit'], $progress['label'], $progress['sub']]);
+        // days are counted on the reader's calendar: in Auckland it is already the 23rd at 23:00, in Los Angeles 02:00
+        foreach (['Pacific/Auckland' => '5 days left', 'America/Los_Angeles' => '5 days left', 'Pacific/Kiritimati' => '4 days left'] as $zone => $text) {
+            $this->editor->update(['timezone' => $zone]);
+            $this->assertSame($text, $this->widget($this->editor, 'sprint', ['board' => $this->board->id])['sub'], $zone);
+        }
+        $this->editor->update(['timezone' => 'UTC']);
         $burndown = $this->widget($this->editor, 'burndown', ['board' => $this->board->id]);
         $this->assertSame(['lines', 8, ['Ideal', 'Remaining']], [$burndown['kind'], count($burndown['labels']), array_column($burndown['series'], 'name')]);
 

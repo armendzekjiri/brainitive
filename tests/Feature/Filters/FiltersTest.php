@@ -13,6 +13,8 @@ use App\Models\SavedFilter;
 use App\Models\Sprint;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Support\Admin\UserDeletion;
+use App\Support\Dashboard\DashboardWidgets;
 use App\Support\Filters\IssueFilter;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -145,6 +147,44 @@ class FiltersTest extends TestCase
         $this->assertStringContainsString('No priority called “nope”', $filter->warnings[0]);
     }
 
+    public function test_not_includes_what_has_no_value_and_built_in_names_are_found(): void
+    {
+        // the built-in priorities and types belong to no project (project_id null) and exist for every project
+        $high = ItemPriority::create(['project_id' => null, 'name' => 'High', 'slug' => 'high-builtin', 'icon' => 'arrow-up', 'color' => '#DC2626', 'order' => 2]);
+        $bug = ItemType::create(['project_id' => null, 'name' => 'Bug', 'slug' => 'bug-builtin', 'icon' => 'bug', 'color' => '#DC2626']);
+        $sprint = Sprint::create(['board_id' => $this->board->id, 'name' => 'Sprint 1', 'status' => Sprint::STATUS_ACTIVE, 'created_by' => $this->admin->id]);
+
+        $this->item(['title' => 'Full', 'assigned_to' => $this->editor->id, 'priority_id' => $high->id, 'item_type_id' => $bug->id, 'story_points' => 5, 'sprint_id' => $sprint->id, 'due_date' => '2026-12-01', 'description' => '<p>Tom &amp; Jerry in <strong>bold</strong></p>']);
+        $this->item(['title' => 'Bare']);
+
+        $this->assertSame(['Full'], $this->found('priority = high and type = BUG'));
+        $this->assertSame(['Bare'], $this->found('priority != High'));
+        $filter = IssueFilter::for($this->editor, $this->workspace, 'priority = High');
+        $this->assertSame([], $filter->warnings);
+
+        // a condition and its NOT always add up to everything, also where the field is empty
+        foreach (['assignee = me()', 'sprint = openSprints()', 'points > 3', 'due < today()', 'priority = High', 'text ~ jerry', 'resolved >= -7d', 'assignee = me() or priority = High', 'label = x'] as $condition) {
+            $all = $this->found('');
+            $both = array_merge($this->found($condition), $this->found("not ({$condition})"));
+            sort($both);
+            $this->assertSame($all, $both, $condition);
+        }
+        $this->assertSame(['Bare'], $this->found('not assignee = me()'));
+        $this->assertSame(['Bare'], $this->found('not (points > 3 or sprint = openSprints())'));
+        $this->assertSame(['Full'], $this->found('not (assignee is empty)'));
+
+        // story points are whole numbers; the language takes 3.5 and large numbers without a database error
+        $this->assertSame(['Full'], $this->found('points >= 3.5'));
+        $this->assertSame(['Bare', 'Full'], $this->found('points < 99999999999 or points is empty'));
+        $this->assertSame(['Full'], $this->found('points = 5.0'));
+
+        // the description is searched as text, not as the editor's HTML
+        $this->assertSame(['Full'], $this->found('description ~ "tom & jerry"'));
+        $this->assertSame(['Full'], $this->found('text ~ bold'));
+        $this->assertSame([], $this->found('description ~ strong'));
+        $this->assertSame(['Bare'], $this->found('description !~ jerry'));
+    }
+
     public function test_dates_are_the_readers_own_days(): void
     {
         $this->editor->update(['timezone' => 'Pacific/Auckland']); // 23 Dec 23:00 there when it is 10:00 UTC
@@ -226,6 +266,12 @@ class FiltersTest extends TestCase
         $this->actingAs($this->editor)->get(route('filters.index', [$this->workspace->slug, 'starter' => 'all']))->assertInertia(fn (Assert $page) => $page->where('result.total', 2)->where('starter', 'all'));
         // arrays where text is expected are ignored
         $this->actingAs($this->editor)->get(route('filters.index', $this->workspace->slug).'?q[]=x&filter[]=y')->assertOk();
+        // an empty query is a query (everything), not "no query"
+        $this->actingAs($this->editor)->get(route('filters.index', $this->workspace->slug).'?q=')->assertInertia(fn (Assert $page) => $page
+            ->where('query', '')->where('starter', null)->where('result.total', 2)->where('error', null));
+        // a span that leaves the calendar is refused as a mistake, with its place
+        $this->actingAs($this->editor)->get(route('filters.index', [$this->workspace->slug, 'q' => 'created > -3000y']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('error.position', 10)->where('error.message', '“-3000y” is too far away.'));
     }
 
     public function test_saved_filters_are_private_or_shared_and_answer_for_the_reader(): void
@@ -249,6 +295,14 @@ class FiltersTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page->has('saved', 1)->where('active.mine', false)->where('active.can.update', false)->where('result.total', 1)->where('result.rows.0.title', 'Vera’s'));
         $this->actingAs($this->viewer)->get(route('filters.index', [$this->workspace->slug, 'filter' => $private->uuid]))->assertNotFound();
         $this->actingAs($this->viewer)->get(route('filters.index', [$this->workspace->slug, 'filter' => 'not-a-uuid']))->assertNotFound();
+        // a filter of another workspace is none here, shared or not
+        $elsewhere = Workspace::factory()->create(['owner_id' => $this->outsider->id]);
+        $elsewhere->addUser($this->outsider, 'admin');
+        $elsewhere->addUser($this->editor, 'admin');
+        $foreign = SavedFilter::create(['workspace_id' => $elsewhere->id, 'user_id' => $this->outsider->id, 'name' => 'Foreign', 'query' => '', 'visibility' => 'workspace']);
+        $this->actingAs($this->editor)->get(route('filters.index', [$this->workspace->slug, 'filter' => $foreign->uuid]))->assertNotFound();
+        $this->actingAs($this->editor)->put(route('filters.update', [$this->workspace->slug, $foreign->uuid]), ['name' => 'x', 'query' => '', 'visibility' => 'workspace'])->assertNotFound();
+        $this->assertNull(DashboardWidgets::filterQuery('saved:'.$foreign->uuid, $this->editor, $this->workspace));
 
         // changing: the owner, or a workspace admin for a shared one
         $update = fn (SavedFilter $filter) => route('filters.update', [$this->workspace->slug, $filter->uuid]);
@@ -262,6 +316,18 @@ class FiltersTest extends TestCase
         $this->actingAs($this->viewer)->delete(route('filters.destroy', [$this->workspace->slug, $shared->uuid]))->assertForbidden();
         $this->actingAs($this->editor)->delete(route('filters.destroy', [$this->workspace->slug, $shared->uuid]))->assertRedirect();
         $this->actingAs($this->editor)->delete(route('filters.destroy', [$this->workspace->slug, 'abc']))->assertNotFound();
-        $this->assertSame([$private->id], SavedFilter::pluck('id')->all());
+        $this->assertSame([$private->id, $foreign->id], SavedFilter::orderBy('id')->pluck('id')->all());
+    }
+
+    public function test_a_shared_filter_outlives_its_owners_account(): void
+    {
+        $shared = SavedFilter::create(['workspace_id' => $this->workspace->id, 'user_id' => $this->editor->id, 'name' => 'Team', 'query' => 'assignee = me()', 'visibility' => 'workspace']);
+        $private = SavedFilter::create(['workspace_id' => $this->workspace->id, 'user_id' => $this->editor->id, 'name' => 'Mine', 'query' => '', 'visibility' => 'private']);
+
+        UserDeletion::delete($this->editor);
+
+        // other people's dashboards may show the shared one: it goes to the workspace owner. The private one was the person's own.
+        $this->assertSame($this->admin->id, $shared->fresh()->user_id);
+        $this->assertNull($private->fresh());
     }
 }

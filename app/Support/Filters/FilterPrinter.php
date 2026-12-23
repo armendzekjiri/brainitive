@@ -56,9 +56,10 @@ final class FilterPrinter
     /** A bare word when it can only be read as one; quoted otherwise. */
     private static function text(string $text): string
     {
-        $plain = preg_match('/^[\p{L}_][\p{L}\p{N}_.@-]*$/u', $text)
+        // \z, not $: "null\n" must stay a quoted text, not become the keyword
+        $plain = preg_match('/^[\p{L}_][\p{L}\p{N}_.@-]*\z/u', $text)
             && ! in_array(strtolower($text), ['and', 'or', 'not', 'in', 'is', 'empty', 'null', 'order', 'by', 'asc', 'desc'], true)
-            && ! preg_match('/^[+-]?\d{1,4}[hdwmy]$/i', $text);
+            && ! preg_match('/^[+-]?[0-9]{1,4}[hdwmy]\z/i', $text);
 
         return $plain ? $text : '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $text).'"';
     }

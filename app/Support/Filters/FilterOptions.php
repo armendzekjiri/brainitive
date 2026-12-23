@@ -20,7 +20,8 @@ final class FilterOptions
     {
         [$projectIds, $boards] = IssueFilter::scope($user, $workspace);
         $boardIds = $boards->pluck('id');
-        $names = fn ($query, string $column = 'name') => $query->orderBy($column)->limit(self::LIMIT * 4)->pluck($column)
+        // distinct in the database: 200 boards have 200 columns called "Done", and they must not fill the limit
+        $names = fn ($query, string $column = 'name') => $query->distinct()->orderBy($column)->limit(self::LIMIT * 4)->pluck($column)
             ->unique(fn ($name) => mb_strtolower((string) $name))->take(self::LIMIT)->values()->all();
 
         return [
@@ -28,8 +29,9 @@ final class FilterOptions
             'board' => $names(DB::table('boards')->whereIn('id', $boardIds)),
             'status' => $names(DB::table('board_columns')->whereIn('board_id', $boardIds)),
             'category' => array_map(fn (array $category) => $category['label'], array_values(FilterFields::CATEGORIES)),
-            'type' => $names(DB::table('item_types')->whereIn('project_id', $projectIds)),
-            'priority' => $names(DB::table('item_priorities')->whereIn('project_id', $projectIds)),
+            // with the built-in ones, which belong to no project
+            'type' => $names(DB::table('item_types')->where(fn ($q) => $q->whereIn('project_id', $projectIds)->orWhereNull('project_id'))),
+            'priority' => $names(DB::table('item_priorities')->where(fn ($q) => $q->whereIn('project_id', $projectIds)->orWhereNull('project_id'))),
             'user' => $workspace->users()->orderBy('users.name')->limit(self::LIMIT)->pluck('users.name')->all(),
             'label' => $names(DB::table('labels')->whereIn('project_id', $projectIds)),
             'sprint' => $names(DB::table('sprints')->whereIn('board_id', $boardIds)->where('status', '!=', 'completed')),

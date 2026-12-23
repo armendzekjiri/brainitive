@@ -161,7 +161,8 @@ final class WidgetData
         }
         $perDay = function (string $column) use ($scope, $from) {
             $counts = [];
-            foreach ((clone $scope->query)->toBase()->reorder()->where("items.{$column}", '>=', $from->utc())->pluck("items.{$column}") as $at) {
+            // only the one timestamp: the base query selects whole issues, descriptions included
+            foreach ((clone $scope->query)->toBase()->reorder()->select("items.{$column}")->where("items.{$column}", '>=', $from->utc())->pluck("items.{$column}") as $at) {
                 $day = CarbonImmutable::parse($at, 'UTC')->setTimezone($this->timezone)->toDateString();
                 $counts[$day] = ($counts[$day] ?? 0) + 1;
             }
@@ -192,7 +193,7 @@ final class WidgetData
         if (is_array($filter)) {
             return $filter;
         }
-        $entries = collect(IssueRows::of($filter->query, $this->workspace, $limit))->map(fn (array $row) => [...self::issueItem($row), 'at' => $row['updated_at']]);
+        $entries = collect(IssueRows::of($filter->query, $this->workspace, $limit))->map(fn (array $row) => [...$this->issueItem($row), 'at' => $row['updated_at']]);
 
         $projects = DB::table('projects')->whereIn('id', $this->projectIds)->get(['id', 'name', 'slug'])->keyBy('id');
         $pageProjects = ($s['project'] ?? null) ? [(int) $s['project']] : $this->projectIds;
@@ -214,6 +215,9 @@ final class WidgetData
         $logs = ActivityLog::query()
             ->whereIn('loggable_type', array_unique([Item::class, (new Item)->getMorphClass()]))
             ->whereIn('loggable_id', Item::query()->whereIn('board_id', $boardIds)->select('id'))
+            // the last 30 days: without a window the newest rows of a quiet project are searched for through
+            // the whole table
+            ->where('created_at', '>=', now()->subDays(30))
             ->with('user:id,name')->latest('id')->limit((int) ($s['limit'] ?? 8))->get();
         $rows = collect(IssueRows::present(Item::query()->whereIn('id', $logs->pluck('loggable_id'))->with(IssueRows::WITH)->get(), $this->workspace))->keyBy('id');
         $verbs = ['created' => 'created', 'commented' => 'commented on', 'moved' => 'moved', 'work_logged' => 'logged work on', 'attachment_added' => 'attached a file to', 'attachment_removed' => 'removed a file from', 'labels_changed' => 'changed the labels of'];
@@ -232,13 +236,14 @@ final class WidgetData
     {
         $projects = DB::table('projects')->whereIn('id', $this->projectIds)->get(['id', 'name', 'slug'])->keyBy('id');
         $items = Release::query()->whereIn('project_id', $this->projectIds)->where('status', Release::STATUS_UNRELEASED)
-            ->orderByRaw('release_date is null')->orderBy('release_date')->limit((int) ($s['limit'] ?? 8))->get()
+            ->orderByRaw('release_date is null')->orderBy('release_date')->orderBy('id')->limit((int) ($s['limit'] ?? 8))->get()
             ->map(fn (Release $release) => [
                 'title' => $release->name,
                 'subtitle' => $projects[$release->project_id]->name ?? '',
                 'url' => isset($projects[$release->project_id]) ? route('releases.index', [$this->workspace->slug, $projects[$release->project_id]->slug]) : null,
                 'date' => $release->release_date ? CarbonImmutable::parse($release->release_date)->toDateString() : null,
-                'tone' => $release->release_date && CarbonImmutable::parse($release->release_date)->lt(CarbonImmutable::now($this->timezone)->startOfDay()) ? 'danger' : null,
+                // late = its day is before the reader's today (days compared as days, never as moments in two zones)
+                'tone' => $release->release_date && CarbonImmutable::parse($release->release_date)->toDateString() < $this->today() ? 'danger' : null,
             ])->all();
 
         return ['kind' => 'list', 'items' => $items, 'empty' => 'No release is planned.'];
@@ -254,8 +259,10 @@ final class WidgetData
         }
         $burn = SprintReport::burndown($sprint);
         $remaining = collect($burn['days'])->pluck('remaining')->filter(fn ($value) => $value !== null)->last() ?? $burn['total'];
-        $end = $sprint->end_date ? CarbonImmutable::parse($sprint->end_date)->startOfDay() : null;
-        $left = $end ? (int) CarbonImmutable::now($this->timezone)->startOfDay()->diffInDays($end, false) : null;
+        // whole calendar days between the reader's today and the sprint's last day
+        $left = $sprint->end_date
+            ? (int) round(CarbonImmutable::parse($this->today(), 'UTC')->diffInDays(CarbonImmutable::parse(CarbonImmutable::parse($sprint->end_date)->toDateString(), 'UTC'), false))
+            : null;
 
         return [
             'kind' => 'progress',
@@ -495,14 +502,20 @@ final class WidgetData
 
         return [
             'kind' => 'list',
-            'items' => array_map(self::issueItem(...), $rows),
+            'items' => array_map($this->issueItem(...), $rows),
             'total' => $filter->query->toBase()->getCountForPagination(),
             'empty' => $empty,
             'more' => ['label' => 'See all', 'url' => $this->filterUrl($setting, FilterPrinter::print($filter->parsed))],
         ];
     }
 
-    private static function issueItem(array $row): array
+    /** The reader's own today (Y-m-d). */
+    private function today(): string
+    {
+        return CarbonImmutable::now($this->timezone)->toDateString();
+    }
+
+    private function issueItem(array $row): array
     {
         return [
             'key' => $row['key'],
@@ -511,7 +524,7 @@ final class WidgetData
             'status' => $row['status'],
             'priority' => $row['priority'],
             'date' => $row['due_date'],
-            'tone' => $row['due_date'] !== null && $row['status'] !== null && $row['status']['category'] !== 'done' && $row['due_date'] < now()->toDateString() ? 'danger' : null,
+            'tone' => $row['due_date'] !== null && $row['status'] !== null && $row['status']['category'] !== 'done' && $row['due_date'] < $this->today() ? 'danger' : null,
         ];
     }
 
@@ -536,7 +549,8 @@ final class WidgetData
                 $bars[$key]['value'] += (int) $n;
             }
 
-            return collect($bars)->sortByDesc('value')->values()->all();
+            // equal counts in the order of their names, the same in every database
+            return collect($bars)->sortBy([['value', 'desc'], ['label', 'asc']])->values()->all();
         };
 
         $bars = match ($by) {
@@ -581,19 +595,22 @@ final class WidgetData
                     }
                 }
 
-                return collect($bars)->sortByDesc('value')->values()->all();
+                return collect($bars)->sortBy([['value', 'desc'], ['label', 'asc']])->values()->all();
             })(),
             default => (function () use ($base, $narrow) { // label
                 $counts = $base()->join('item_label as il', 'il.item_id', '=', 'items.id')->join('labels as l', 'l.id', '=', 'il.label_id')
                     ->select(DB::raw('lower(l.name) as k'), DB::raw('min(l.name) as name'), DB::raw('min(l.color) as color'), DB::raw('count(*) as n'))
-                    ->groupBy(DB::raw('lower(l.name)'))->orderByDesc('n')->limit(20)->get();
+                    ->groupBy(DB::raw('lower(l.name)'))->orderByDesc('n')->orderBy('name')->limit(20)->get();
 
                 return $counts->map(fn ($row) => ['label' => $row->name, 'value' => (int) $row->n, 'color' => $row->color, 'url' => $narrow('label', $row->name)])->all();
             })(),
         };
 
         // `semantic`: the colours mean something (to do / in progress / done) and are kept; otherwise one hue
-        return ['kind' => 'bars', 'bars' => array_slice($bars, 0, 20), 'total' => (int) array_sum(array_column($bars, 'value')), 'unit' => 'issues', 'chart' => $chart, 'semantic' => in_array($by, ['status', 'statusCategory'], true)];
+        // by label an issue can count in several bars (or in none): the total is still the number of issues
+        $total = $by === 'label' ? $filter->query->toBase()->getCountForPagination() : (int) array_sum(array_column($bars, 'value'));
+
+        return ['kind' => 'bars', 'bars' => array_slice($bars, 0, 20), 'total' => $total, 'unit' => 'issues', 'chart' => $chart, 'semantic' => in_array($by, ['status', 'statusCategory'], true)];
     }
 
     /** @return Sprint|array{kind: string, message: string} */

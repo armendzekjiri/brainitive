@@ -225,7 +225,7 @@ final class FilterParser
                 $token['t'] === 'date' => ['kind' => 'date', 'value' => $token['v']],
                 $token['t'] === 'relative' => ['kind' => 'relative', 'value' => $token['v'], 'unit' => $token['unit']],
                 // "2026-12-31" in quotes, or a bare word like today
-                in_array($token['t'], ['string', 'word'], true) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $token['v']) && self::validDate($token['v']) => ['kind' => 'date', 'value' => $token['v']],
+                in_array($token['t'], ['string', 'word'], true) && preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}\z/', (string) $token['v']) && self::validDate($token['v']) => ['kind' => 'date', 'value' => $token['v']],
                 $token['t'] === 'word' && FilterFields::func($token['v']) !== null && in_array($type, FilterFields::FUNCTIONS[FilterFields::func($token['v'])]['types'], true) => ['kind' => 'func', 'value' => FilterFields::func($token['v'])],
                 default => throw new FilterSyntaxError("“{$field}” needs a date: 2026-12-31, a span like -7d or 2w, or today().", $token['p']),
             };
@@ -350,6 +350,9 @@ final class FilterParser
                 if (! $closed) {
                     throw new FilterSyntaxError('This quote is never closed.', $position($i));
                 }
+                if (preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $value)) {
+                    throw new FilterSyntaxError('This text has a character that cannot be searched for.', $position($i));
+                }
                 $tokens[] = ['t' => 'string', 'v' => $value, 'p' => $position($i)];
                 $i = $j + 1;
 
@@ -368,7 +371,8 @@ final class FilterParser
                 continue;
             }
             $boundary = '(?![\p{L}\p{N}_.@-])';
-            if (preg_match('/^\d{4}-\d{2}-\d{2}'.$boundary.'/u', $rest, $m)) {
+            // [0-9], not \d: under /u \d also takes digits of other scripts, which PHP then reads as 0
+            if (preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}'.$boundary.'/u', $rest, $m)) {
                 if (! self::validDate($m[0])) {
                     throw new FilterSyntaxError("“{$m[0]}” is not a date.", $position($i));
                 }
@@ -377,13 +381,17 @@ final class FilterParser
 
                 continue;
             }
-            if (preg_match('/^([+-]?\d{1,4})([hdwmy])'.$boundary.'/iu', $rest, $m)) {
+            if (preg_match('/^([+-]?[0-9]{1,4})([hdwmy])'.$boundary.'/iu', $rest, $m)) {
+                // a span that leaves the calendar (-3000y) is no date a database takes
+                if (abs((int) $m[1]) > ['h' => 9999, 'd' => 9999, 'w' => 5200, 'm' => 1200, 'y' => 100][strtolower($m[2])]) {
+                    throw new FilterSyntaxError("“{$m[0]}” is too far away.", $position($i));
+                }
                 $tokens[] = ['t' => 'relative', 'v' => (int) $m[1], 'unit' => strtolower($m[2]), 'raw' => $m[0], 'p' => $position($i)];
                 $i += strlen($m[0]);
 
                 continue;
             }
-            if (preg_match('/^-?\d+(\.\d+)?'.$boundary.'/u', $rest, $m)) {
+            if (preg_match('/^-?[0-9]{1,12}(\.[0-9]{1,4})?'.$boundary.'/u', $rest, $m)) {
                 $tokens[] = ['t' => 'number', 'v' => (float) $m[0], 'raw' => $m[0], 'p' => $position($i)];
                 $i += strlen($m[0]);
 

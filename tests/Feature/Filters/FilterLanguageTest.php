@@ -39,6 +39,7 @@ class FilterLanguageTest extends TestCase
             'a word that looks like a span stays a name' => ['label = 7d', 'label = "7d"'],
             'categories' => ['statusCategory = "in progress" or category = done', 'statusCategory = "in progress" OR statusCategory = done'],
             'escaped quote' => ['title ~ "say \"hi\""', 'title ~ "say \"hi\""'],
+            'a value that ends in a line break stays quoted' => ["sprint != \"null\n\"", "sprint != \"null\n\""],
         ];
     }
 
@@ -95,6 +96,10 @@ class FilterLanguageTest extends TestCase
             ['statusCategory = sideways', 17, 'one of: to do, in progress, done'],
             ['title ~ ünïcödé § x', 16, 'does not belong here'],
             ['priority is maybe', 12, 'EMPTY'],
+            ['created > -3000y', 10, 'too far away'],
+            ['due <= 200y', 7, 'too far away'],
+            ["title ~ \"a\x01b\"", 8, 'cannot be searched'],
+            ['points = 1234567890123456', 9, 'needs a number'],
         ];
     }
 

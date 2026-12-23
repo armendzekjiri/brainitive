@@ -100,6 +100,13 @@ class UserDeletion
             Workspace::whereIn('id', DB::table('workspace_user')->where('user_id', $user->id)->select('workspace_id'))
                 ->get()->each(fn (Workspace $workspace) => Contracts::handOver($workspace, (int) $user->id));
 
+            // filters shared with a workspace (v1.56.0) are other people's too (their dashboards show them): they go
+            // to the workspace owner. Private ones are the person's own and go with the account.
+            DB::table('saved_filters')->where('user_id', $user->id)->where('visibility', 'workspace')
+                ->join('workspaces', 'workspaces.id', '=', 'saved_filters.workspace_id')->where('workspaces.owner_id', '!=', $user->id)
+                ->get(['saved_filters.id', 'workspaces.owner_id'])
+                ->each(fn ($row) => DB::table('saved_filters')->where('id', $row->id)->update(['user_id' => $row->owner_id]));
+
             foreach (static::ownedContent($user) as $table => $query) {
                 $query->get(['t.id', 'w.owner_id'])
                     ->groupBy('owner_id')

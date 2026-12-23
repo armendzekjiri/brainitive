@@ -112,11 +112,12 @@ final class DashboardWidgets
         }
         $clean = [];
         $seen = [];
+        $scope = null; // the projects and boards this person can open: looked up once, and only when a setting needs it
         foreach (array_slice(array_values($widgets), 0, self::MAX_WIDGETS) as $widget) {
             if (! is_array($widget) || ! is_string($widget['type'] ?? null) || ! isset(self::TYPES[$widget['type']])) {
                 continue;
             }
-            $id = is_string($widget['id'] ?? null) && preg_match('/^[A-Za-z0-9_-]{1,40}$/', $widget['id']) ? $widget['id'] : 'w'.Str::lower(Str::random(8));
+            $id = is_string($widget['id'] ?? null) && preg_match('/^[A-Za-z0-9_-]{1,40}\z/', $widget['id']) ? $widget['id'] : 'w'.Str::lower(Str::random(8));
             if (isset($seen[$id])) {
                 $id = 'w'.Str::lower(Str::random(8));
             }
@@ -127,8 +128,8 @@ final class DashboardWidgets
                 'type' => $widget['type'],
                 'cols' => is_numeric($widget['cols'] ?? null) ? max(self::MIN_COLS, min(self::MAX_COLS, (int) $widget['cols'])) : self::START_COLS[self::TYPES[$widget['type']]['size']],
                 'height' => in_array($widget['height'] ?? null, self::HEIGHTS, true) ? $widget['height'] : 'auto',
-                'title' => $title === '' ? null : Str::limit($title, 80, ''),
-                'settings' => self::settings($widget['type'], is_array($widget['settings'] ?? null) ? $widget['settings'] : [], $user, $workspace),
+                'title' => $title === '' ? null : mb_substr($title, 0, 80),
+                'settings' => self::settings($widget['type'], is_array($widget['settings'] ?? null) ? $widget['settings'] : [], $user, $workspace, $scope),
             ];
         }
 
@@ -136,16 +137,16 @@ final class DashboardWidgets
     }
 
     /** @return array<string, mixed> */
-    private static function settings(string $type, array $given, ?User $user, ?Workspace $workspace): array
+    private static function settings(string $type, array $given, ?User $user, ?Workspace $workspace, ?array &$scope = null): array
     {
-        $scope = null;
         $settings = [];
         foreach (self::TYPES[$type]['settings'] as $name => $field) {
             $value = $given[$name] ?? null;
             $settings[$name] = match ($field['type']) {
                 'number' => is_numeric($value) ? max($field['min'], min($field['max'], (int) $value)) : $field['default'],
                 'select' => is_scalar($value) && isset($field['options'][(string) $value]) ? (string) $value : $field['default'],
-                'text', 'textarea' => is_string($value) ? Str::limit($value, $field['max'] ?? 200, '') : '',
+                // characters, not display width (Str::limit would cut CJK text at half its length)
+                'text', 'textarea' => is_string($value) ? mb_substr($value, 0, $field['max'] ?? 200) : '',
                 'project' => $user && is_numeric($value) && in_array((int) $value, ($scope ??= IssueFilter::scope($user, $workspace))[0], true) ? (int) $value : null,
                 'board' => $user && is_numeric($value) && ($scope ??= IssueFilter::scope($user, $workspace))[1]->contains('id', (int) $value) ? (int) $value : null,
                 'filter' => $user && is_string($value) && self::filterQuery($value, $user, $workspace) !== null ? $value : null,
