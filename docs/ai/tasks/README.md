@@ -43,8 +43,10 @@ The chosen design; note alternatives if the choice isn't obvious.
 
 | Plan | Status |
 |---|---|
+| [Contracts & warranties: what is running, when it ends, reminders you design](./feat-contracts.md) | done |
+| [Tools: a user-level page; first tool, one-time secret links encrypted in the browser](./feat-tools.md) | done |
 | [Dashboard with widgets, saved filters and a query language](./feat-dashboard.md) | done |
-| [Release v1.56.0: Documents, the paperless archive](./release-v1.56.0.md) | in progress |
+| [Release v1.56.0: dashboard, filters, documents, contracts & warranties, tools](./release-v1.56.0.md) | in progress |
 | [Documents: a paperless archive with collections, tags and searchable scans](./feat-documents.md) | done |
 | [Docker: uploaded icons 404 because storage:link fails as www-data (GitHub #153)](./fix-docker-storage-link.md) | done |
 | [Replacing an existing custom icon does nothing (GitHub #154)](./fix-icon-replace-cache.md) | done |
