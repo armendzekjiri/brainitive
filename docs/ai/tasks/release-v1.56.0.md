@@ -34,9 +34,16 @@ key). The Docker image gains `poppler-utils` and `tesseract-ocr` (+ eng, deu).
   and there are no cards. Tools (browser cryptography, a public route), Documents (private files) and the filter
   language (user text → SQL) are the parts it should look at before this reaches `main`.
 
-## Gate
+## Gate (local, 2026-12-23)
 
-See the end of this file: filled in when the gate has run on the final commit.
+- `./vendor/bin/pint --test`, `npx tsc --noEmit` (app and e2e), `npm run build`, docs-site build: green.
+- PHPUnit (PostgreSQL), full: 2,682 passed, 1 failed — `AdminEmailPreviewTest` made 122 requests against the
+  route's 120 a minute (two new emails); the test was fixed and passes. Nothing in the app changed after that run
+  except the sidebar layout (frontend).
+- e2e (Chromium), full, four shards: 105 + 92 + 98 + 98 = 393 passed. The first run of shard 1 had four failing
+  backlinks journeys: the sidebar's project part had no height at 720px (see KNOWLEDGE); fixed, then all four shards
+  were run again from the start.
+- `node --test tests/js/secrets-crypto.test.mjs`: 11 passed.
 
 ## To confirm after the merge
 
