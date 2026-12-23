@@ -133,6 +133,17 @@ const WELCOME_FEATURES = [
 
 const CHANGELOG = [
     {
+        version: 'v1.56.2',
+        title: 'Your AI assistant reads documents and keeps contracts',
+        tag: 'Feature',
+        date: '2026-12-23',
+        items: [
+            'Documents for AI assistants (Claude, ChatGPT and other MCP apps): find a document by collection, tag or words, also words in the text read from the file, read its text, and file it: title, date, sender, notes, tags and the collection.',
+            'Contracts & warranties for AI assistants: ask what has to be cancelled or renewed soon and what your subscriptions cost per month and year, add and change entries with their reminder, and stop the reminders of the running term.',
+            'The assistant sees only what you can open: your document inbox and your personal contracts stay yours. It cannot upload or delete anything here.',
+        ],
+    },
+    {
         version: 'v1.56.1',
         title: 'Security updates, and the Docker image builds again',
         tag: 'Fix',

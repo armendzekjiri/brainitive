@@ -125,7 +125,17 @@ final class Contracts
      */
     public static function validated(Request $request, ?Contract $contract = null): array
     {
-        $input = $request->all();
+        return self::validatedInput($request->all(), $contract);
+    }
+
+    /**
+     * The same validation for input that is not an HTTP request (the MCP tools).
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public static function validatedInput(array $input, ?Contract $contract = null): array
+    {
         if (is_string($input['currency'] ?? null)) {
             $input['currency'] = strtoupper(trim($input['currency']));
         }
@@ -222,6 +232,46 @@ final class Contracts
         }
 
         return $document;
+    }
+
+    /**
+     * Store changes to an entry (the web form and the MCP `update_contract`).
+     *
+     * Another reminder series (its lead, its rhythm, the notice period it counts from): what was sent of the old
+     * one says nothing about this one. A changed end date is a new term anyway.
+     *
+     * @param  array<string, mixed>  $changes  columns, already validated and resolved
+     */
+    public static function save(Contract $contract, array $changes): void
+    {
+        if ($changes === []) {
+            return;
+        }
+        $contract->fill($changes);
+        if ($contract->isDirty(['notice_days', 'reminder_amount', 'reminder_unit', 'reminder_repeat_days', 'reminder_times'])) {
+            $contract->forceFill(['last_reminder_for' => null, 'last_reminder_number' => null]);
+        }
+        $contract->save();
+    }
+
+    /**
+     * "Stop reminding me": no more reminders for the term that runs today (the next term reminds again).
+     * False when the entry has no end date: there is nothing to stop then.
+     */
+    public static function stopReminders(Contract $contract, User $user): bool
+    {
+        $end = ContractTerms::of($contract, ContractTerms::todayFor($user))->endDate();
+        if ($end === null) {
+            return false;
+        }
+        $contract->update(['reminders_stopped_for' => $end->toDateString()]);
+
+        return true;
+    }
+
+    public static function resumeReminders(Contract $contract): void
+    {
+        $contract->update(['reminders_stopped_for' => null]);
     }
 
     /**

@@ -176,15 +176,7 @@ class ContractController extends Controller
         if (array_key_exists('document', $data)) {
             $changes['document_id'] = $data['document'] === null ? null : Contracts::linkable($workspace, $request->user(), $data['document'])->id;
         }
-        if ($changes !== []) {
-            $contract->fill($changes);
-            // another series (its lead, its rhythm, the notice period it counts from): what was sent of the old one
-            // says nothing about this one. A changed end date is a new term anyway.
-            if ($contract->isDirty(['notice_days', 'reminder_amount', 'reminder_unit', 'reminder_repeat_days', 'reminder_times'])) {
-                $contract->forceFill(['last_reminder_for' => null, 'last_reminder_number' => null]);
-            }
-            $contract->save();
-        }
+        Contracts::save($contract, $changes);
 
         return back()->with('success', $contract->isWarranty() ? 'Warranty saved' : 'Contract saved');
     }
@@ -195,11 +187,9 @@ class ContractController extends Controller
         $this->visible($request, $workspace, $contract);
         $this->authorize('stopReminders', $contract);
 
-        $end = ContractTerms::of($contract, ContractTerms::todayFor($request->user()))->endDate();
-        if ($end === null) {
+        if (! Contracts::stopReminders($contract, $request->user())) {
             return back()->withErrors(['reminders' => 'Without an end date there are no reminders to stop.']);
         }
-        $contract->update(['reminders_stopped_for' => $end->toDateString()]);
 
         return back()->with('success', 'Reminders stopped for this term');
     }
@@ -209,7 +199,7 @@ class ContractController extends Controller
         $this->visible($request, $workspace, $contract);
         $this->authorize('stopReminders', $contract);
 
-        $contract->update(['reminders_stopped_for' => null]);
+        Contracts::resumeReminders($contract);
 
         return back()->with('success', 'Reminders are on again');
     }

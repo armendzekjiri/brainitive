@@ -47,6 +47,8 @@ The AI app can only see and change what **you** can access in Brainitive. To see
 | Links | Read, add and remove **Related content** between issues, docs, whiteboards, tickets and plans of a project, read **Referenced by** (incl. automatic links from smart links, plan rows and whiteboard cards), read, add and remove **Linked issues** (blocks, is blocked by, relates to, duplicates, clones). Reading an issue or a doc includes its links |
 | Task lists | List and read task lists, create and update tasks |
 | Snippets and bookmarks | List, create and update snippets and collections, list bookmarks, add bookmarks |
+| Documents | List the documents of the paperless archive you may open (by collection, inbox, tag, or words — also words in the text read from the files), read a document's fields, notes and text, set its title, date, sender, notes and tags, move it into a collection, create collections. Uploading, scanning and deleting stay in the app |
+| Contracts and warranties | List contracts and warranties sorted by what needs a decision first (“what do I have to cancel in the next 30 days?”), with the running cost per month and year; read one entry; add and change entries, including the reminder; stop or resume the reminders of the running term; create collections. Deleting stays in the app |
 | Capture inbox | Save a quick note or link to your personal inbox to sort later |
 | Calendar | List connected calendars and events, create, update and delete events, list, create and update Google Tasks |
 

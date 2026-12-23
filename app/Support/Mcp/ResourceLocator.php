@@ -5,6 +5,10 @@ namespace App\Support\Mcp;
 use App\Models\Board;
 use App\Models\Bookmark;
 use App\Models\BookmarkItem;
+use App\Models\Contract;
+use App\Models\ContractCollection;
+use App\Models\Document;
+use App\Models\DocumentCollection;
 use App\Models\Item;
 use App\Models\Page;
 use App\Models\Plan;
@@ -45,6 +49,10 @@ class ResourceLocator
             $model instanceof BookmarkItem => self::bookmark($model->bookmark, $model->title ?: 'Item'),
             $model instanceof SnippetCollection => self::snippetCollection($model),
             $model instanceof Snippet => self::snippet($model),
+            $model instanceof DocumentCollection => self::build('document collection', $model->name, $model->workspace, null, route('documents.index', [$model->workspace->slug, 'in' => $model->uuid]), 'Documents'),
+            $model instanceof Document => self::build('document', $model->title, $model->workspace, null, route('documents.show', [$model->workspace->slug, $model->uuid]), 'Documents / '.($model->collection?->name ?? 'Inbox')),
+            $model instanceof ContractCollection => self::build('contract collection', $model->name, $model->workspace, null, route('contracts.index', [$model->workspace->slug, 'in' => $model->uuid]), 'Contracts & warranties'),
+            $model instanceof Contract => self::build($model->isWarranty() ? 'warranty' : 'contract', $model->name, $model->workspace, null, route('contracts.show', [$model->workspace->slug, $model->uuid]), 'Contracts & warranties / '.($model->collection?->name ?? 'Personal')),
             default => self::build('item', (string) ($model->getAttribute('name') ?? $model->getAttribute('title') ?? 'Item'), null, null, url('/')),
         };
     }
@@ -200,7 +208,7 @@ class ResourceLocator
             'type' => $schema->string()->description('Kind of content, e.g. page, board item, task.'),
             'title' => $schema->string(),
             'workspace' => $schema->string(),
-            'project' => $schema->string()->description('Null for workspace-level content (snippets, bookmarks).'),
+            'project' => $schema->string()->description('Empty for workspace-level content (snippets, bookmarks, documents, contracts).'),
             'breadcrumb' => $schema->string()->description('Human-readable path, e.g. "Workspace / Project / Page".'),
             'url' => $schema->string()->description('Direct link to open the content in Brainitive.'),
         ]);

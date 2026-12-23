@@ -181,15 +181,7 @@ class DocumentController extends Controller
         $this->visible($request, $workspace, $document);
         $this->authorize('update', $document);
 
-        $data = $request->validate([
-            'title' => ['sometimes', 'required', 'string', 'max:250'],
-            'document_date' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
-            'sender' => ['sometimes', 'nullable', 'string', 'max:160'],
-            'notes' => ['sometimes', 'nullable', 'string', 'max:10000'],
-            'collection' => ['sometimes', 'nullable', 'uuid'],
-            'tags' => ['sometimes', 'array', 'max:20'],
-            'tags.*' => ['nullable', 'string', 'max:60'],
-        ]);
+        $data = $request->validate([...Documents::editRules(), 'collection' => ['sometimes', 'nullable', 'uuid']]);
 
         $changes = array_intersect_key($data, array_flip(['title', 'document_date', 'sender', 'notes']));
         if (array_key_exists('collection', $data)) {
