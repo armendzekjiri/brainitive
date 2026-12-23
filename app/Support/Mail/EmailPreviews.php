@@ -18,6 +18,7 @@ use App\Models\ClientDeliverableComment;
 use App\Models\ClientDeliverableDecision;
 use App\Models\ClientPortal;
 use App\Models\Comment;
+use App\Models\Contract;
 use App\Models\DataExport;
 use App\Models\FeedbackPortal;
 use App\Models\FeedbackPost;
@@ -52,6 +53,7 @@ use App\Notifications\BookingGuestNotification;
 use App\Notifications\ClientCommentedNotification;
 use App\Notifications\ClientDecisionNotification;
 use App\Notifications\ClientPortalGuestNotification;
+use App\Notifications\ContractReminderNotification;
 use App\Notifications\DataExportReadyNotification;
 use App\Notifications\FeedbackStatusChangedNotification;
 use App\Notifications\FeedbackSubmittedNotification;
@@ -129,6 +131,7 @@ final class EmailPreviews
             'automation-notice' => $member('Automation notice', fn () => new AutomationNoticeNotification($s->item(), 'Escalate urgent bugs', 'Priority was raised to Urgent.', $s->sam())),
             'client-commented' => $member('Client commented', fn () => new ClientCommentedNotification($s->deliverable(), $s->make(ClientDeliverableComment::class, ['author_name' => 'Jordan Lee', 'body' => 'Could the hero image be a little brighter?']))),
             'client-decision' => $member('Client decision', fn () => new ClientDecisionNotification($s->deliverable(), $s->make(ClientDeliverableDecision::class, ['decision' => ClientDeliverable::STATUS_APPROVED, 'identity_name' => 'Jordan Lee', 'version' => 2, 'note' => 'Looks great — ship it.']))),
+            'contract-reminder' => $member('Contract reminder', fn () => new ContractReminderNotification($s->make(Contract::class, ['id' => 0, 'uuid' => (string) Str::uuid(), 'name' => 'Cloud server CX32']), $s->workspace(), 'renews on 14 Jan 2027. Cancel by 15 Dec 2026.', 'Hetzner · 12.90 EUR monthly')),
             'feedback-submitted' => $member('Feedback idea waiting', fn () => new FeedbackSubmittedNotification($s->feedbackPost())),
             'github-sync-failed' => $member('GitHub sync failed', fn () => new GithubSyncFailedNotification($s->make(GithubConnection::class, [], ['project' => $s->project()]), 'The GitHub App was uninstalled from the repository.')),
             'invitation-accepted' => $member('Invitation accepted', fn () => new InvitationAcceptedNotification($s->workspace(), $s->sam(), 'editor')),

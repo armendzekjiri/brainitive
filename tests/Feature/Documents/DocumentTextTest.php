@@ -236,7 +236,7 @@ class DocumentTextTest extends DocumentsTestCase
         $this->assertSame("document:{$document->id}", $search->search($this->editor, SearchService::queryFrom(['q' => 'numbat'], $this->editor, web: true))['results'][0]['id']);
         // and the apps' navigation has no entry they could not open
         $this->assertContains('documents', SidebarPreferences::NAV);
-        $this->assertSame(['documents'], SidebarPreferences::NAV_WEB_ONLY);
+        $this->assertContains('documents', SidebarPreferences::NAV_WEB_ONLY);
     }
 
     public function test_the_list_finds_a_document_by_its_text_through_the_search_index(): void

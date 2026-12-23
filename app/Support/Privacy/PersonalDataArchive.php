@@ -118,6 +118,7 @@ final class PersonalDataArchive
         $this->guestPortals();
         $this->uploads();
         $this->documents();
+        $this->contracts();
 
         $this->zip->addFromString('README.txt', self::readme());
         $this->json('manifest.json', [
@@ -926,6 +927,61 @@ final class PersonalDataArchive
         });
     }
 
+    /**
+     * Contracts and subscriptions the person added (v1.56.0), and the contract collections they created. The
+     * linked scan is named by its title only when it is one of their own documents (it is in documents.json then).
+     */
+    private function contracts(): void
+    {
+        $uid = $this->user->id;
+        $collections = DB::table('contract_collections as c')->join('workspaces as w', 'w.id', '=', 'c.workspace_id')
+            ->where('c.created_by', $uid)->whereIn('c.workspace_id', $this->workspaceIds)->orderBy('c.id')
+            ->get(['c.name', 'c.description', 'c.visibility', 'c.created_at', 'c.updated_at', 'w.name as workspace'])
+            ->map(fn ($r) => [
+                'name' => $r->name,
+                'workspace' => $r->workspace,
+                'description' => $r->description,
+                'visibility' => $r->visibility,
+                'created_at' => self::ts($r->created_at),
+                'updated_at' => self::ts($r->updated_at),
+            ])->all();
+        $this->json('contract_collections.json', $collections);
+
+        $rows = DB::table('contracts as k')->where('k.created_by', $uid)->whereIn('k.workspace_id', $this->workspaceIds)
+            ->join('workspaces as w', 'w.id', '=', 'k.workspace_id')
+            ->leftJoin('contract_collections as c', 'c.id', '=', 'k.collection_id')
+            ->leftJoin('documents as d', fn ($join) => $join->on('d.id', '=', 'k.document_id')->where('d.created_by', $uid))
+            ->select([
+                'k.id', 'k.name', 'k.provider', 'k.category', 'k.reference', 'k.amount', 'k.currency', 'k.cycle_months', 'k.start_date', 'k.end_date',
+                'k.auto_renews', 'k.notice_days', 'k.reminder_days', 'k.cancelled_at', 'k.url', 'k.payment_method', 'k.notes', 'k.created_at', 'k.updated_at',
+                'c.name as collection', 'w.name as workspace', 'd.title as document',
+            ]);
+
+        $this->jsonRows('contracts.json', $rows->lazyById(200, 'k.id', 'id'), fn ($r) => [
+            'name' => $r->name,
+            'workspace' => $r->workspace,
+            'collection' => $r->collection, // null: personal
+            'provider' => $r->provider,
+            'category' => $r->category,
+            'reference' => $r->reference,
+            'amount' => $r->amount === null ? null : (float) $r->amount,
+            'currency' => $r->currency,
+            'paid_every_months' => $r->cycle_months === null ? null : (int) $r->cycle_months, // null: paid once
+            'start_date' => $r->start_date,
+            'end_date' => $r->end_date,
+            'auto_renews' => (bool) $r->auto_renews,
+            'notice_days' => $r->notice_days === null ? null : (int) $r->notice_days,
+            'reminder_days' => $r->reminder_days === null ? null : (int) $r->reminder_days,
+            'cancelled_at' => $r->cancelled_at,
+            'url' => $r->url,
+            'payment_method' => $r->payment_method,
+            'notes' => $r->notes,
+            'document' => $r->document,
+            'created_at' => self::ts($r->created_at),
+            'updated_at' => self::ts($r->updated_at),
+        ]);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
     /** @param bool|int $count true = count($data), false = don't count, int = this number */
@@ -1109,6 +1165,9 @@ final class PersonalDataArchive
         documents.json         Documents you uploaded or scanned: title, sender, date, tags, notes and the text
                                read from them; copies are in files/documents/ (when they add up to 500 MB or
                                less; otherwise "file" is empty: download them from Documents or ask us).
+        contract_collections.json  Contract collections you created.
+        contracts.json         Contracts and subscriptions you added: provider, cost and billing cycle, dates,
+                               notice period, reminder, link, payment method and notes.
         files/                 Your profile photo and your uploaded files.
 
         Not included

@@ -2834,3 +2834,54 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 - **Inline PDF preview** is the browser's own viewer in an `<iframe>`; where `navigator.pdfViewerEnabled` is false
   (phones, headless Chromium) the page shows "Open the PDF" instead.
 
+
+### Contracts — subscriptions and contracts (v1.56.0, feat/contracts)
+- **Built like Documents on purpose:** `ContractCollection` / `ContractCollectionPolicy` / the people routes are the
+  documents ones with other names (private | workspace, creator + invited viewer / editor, admins see every
+  collection). "Personal" (no collection) is the documents inbox: `created_by` decides, not even admins see it, and only
+  the creator can move a contract back there. Change a rule in one module → check the other.
+- **Everything derived comes from `ContractTerms`.** Status, the end of the running term, the act-by day, the reminder
+  day and the cost per month / year are never computed in a controller, a query or the frontend (`nextStep()` in
+  `components/contracts/shared.tsx` only *words* `status` / `days_to_act` / `days_to_end`). A new place that needs
+  them calls `ContractTerms::of($contract, $today)`; dashboard widgets call `Contracts::upcoming()` /
+  `Contracts::costSummary()`.
+- **"Today" is a calendar day in a person's time zone** (`ContractTerms::todayFor($user)`), never `now()->toDateString()`
+  (UTC): the viewer's on the page, the creator's in `app:process-contracts`. A contract that ends on the 31st is
+  running on the 31st and ended on the 1st — at 23:30 UTC that is "ended" in Berlin and "last day" in New York
+  (`ContractTermsTest::test_today_is_the_calendar_day_where_the_person_is`).
+- **An auto-renewing contract never shows a past date.** `ContractTerms::endDate()` moves the stored `end_date`
+  forward by whole cycles when it has passed, so the page is right even if the command did not run; the command only
+  *stores* that day. Both use `termEndOn()`, which counts from the stored day (`addMonthsNoOverflow(k × cycle)`), not
+  from the step before: 31 Jan → 28 Feb → **31 Mar**. Once the command has stored 28 Feb, the 31st is gone for good
+  (there is no "day of month" column); accepted.
+- **Why the command is hourly, not daily:** the reminder day and "from 08:00" are the recipient's own. One run a day
+  at a fixed UTC hour would push at 01:00 in New York. Hourly + `REMIND_FROM_HOUR` + the `sent_item_reminders` key
+  `contract:<id>:<end of the term>` = once per term, in the morning. A new term (after a renewal, or after someone
+  corrects the end date) has a new key and gets its own reminder.
+- **A monthly contract with a 30-day notice is "due" the day it renews:** the last day to cancel the *next* term is
+  the renewal day, so the run that renews it also sends the next reminder. Correct, if surprising.
+- **The renewal is a query update** (`DB::table('contracts')…where('end_date', <old>)`): no model event (search does
+  not index dates), `updated_at` stays, and an edit made in the same moment is never overwritten.
+- **Costs are per currency, never converted,** and only for contracts that are not `ended`; a one-time payment
+  (`cycle_months` null) is in neither sum. A cancelled contract counts until its term is over.
+- **The list is sorted in PHP** (`Contracts::present()`): the order follows derived days (act-by, moved end date), which
+  SQL cannot know. Hence `Contracts::LIST_LIMIT` (500) instead of pagination; the page says when it cuts.
+- **The linked scan (`document_id`) is checked twice:** `Contracts::linkable()` on write (a document of this workspace
+  the user may open, else the same validation error for everything) and `Document::visibleTo` on read
+  (`present()` gives `document` only to readers who may open it, `document_hidden: true` otherwise). An editor who
+  cannot open the scan does not send the field, so their save keeps the link.
+- **Who may add is decided before the form is validated** (`ContractController::store` resolves the target first): a
+  viewer gets 403, not a list of what is wrong with their input.
+- **The collection dialogs are shared with Documents:** `CollectionDialog` / `PeopleDialog` take `kind`
+  (`CollectionKind`: route names + two words), default `DOCUMENT_COLLECTIONS`. Their `collection` prop is a `Pick<>`,
+  so both summaries fit.
+- **`documentChoices` is an optional Inertia prop** (`Inertia::optional`), loaded by the dialog with
+  `router.reload({ only })` and cancelled when a navigation starts (a late answer would put the old page back — the
+  rule of `usePendingReload`). In tests: `->missing('documentChoices')` on the page, `->reloadOnly('documentChoices', …)`.
+- **Rows are buttons, not links:** a contract opens in the dialog without a request. `contracts.show`
+  (`/contracts/<uuid>`, used by reminders and search) renders the same page with `opened`; closing the dialog there
+  goes to the list. e2e reads a contract's address from the page props (`show_url`).
+- **Workspace role `member` cannot add contracts** (like documents: `create` = admin / editor). The seeded e2e member
+  is a `member`, which is why the journey only lets them read.
+- **Not counted in `WorkspaceUsageMeter`** (rows are tiny and there are no files). Add `['contracts', [], 'workspace_id']`
+  to `CONTENT` if Cloud limits should include them.

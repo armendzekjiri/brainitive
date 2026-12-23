@@ -78,7 +78,15 @@ abstract class TableSearchEngine implements SearchEngine
                     ->whereIn('e.workspace_id', $viewer->workspaceIds)
                     ->where(fn (Builder $place) => $place
                         ->whereIn('e.container_id', $viewer->documentCollectionIds)
-                        ->orWhere(fn (Builder $inbox) => $inbox->whereNull('e.container_id')->where('e.owner_id', $viewer->userId)))))
+                        ->orWhere(fn (Builder $inbox) => $inbox->whereNull('e.container_id')->where('e.owner_id', $viewer->userId))))
+                // contracts: through a collection the viewer may open, or their own personal ones (no collection)
+                ->orWhere(fn (Builder $contract) => $contract
+                    ->where('e.type', SearchTypes::CONTRACT)
+                    ->whereNull('e.project_id')
+                    ->whereIn('e.workspace_id', $viewer->workspaceIds)
+                    ->where(fn (Builder $place) => $place
+                        ->whereIn('e.container_id', $viewer->contractCollectionIds)
+                        ->orWhere(fn (Builder $personal) => $personal->whereNull('e.container_id')->where('e.owner_id', $viewer->userId)))))
             ->when($query->withoutTypes !== [], fn (Builder $q) => $q->whereNotIn('e.type', $query->withoutTypes))
             ->when($query->projectIds !== [], fn (Builder $q) => $q->whereIn('e.project_id', $query->projectIds))
             // project content by the project's current workspace (an entry's own workspace_id isn't

@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { Bell, Bookmark, CalendarClock, CalendarDays, ChartColumn, Clock, Code2, Home, Lightbulb, ListTodo, ReceiptText, ScanText, type LucideIcon } from 'lucide-react';
+import { Bell, Bookmark, CalendarClock, CalendarDays, ChartColumn, Clock, Code2, FileSignature, Home, Lightbulb, ListTodo, ReceiptText, ScanText, type LucideIcon } from 'lucide-react';
 import type { PageProps, SidebarNavKey } from '@/types';
 
 /**
@@ -149,6 +149,17 @@ export function useSidebarNavItems(): SidebarNavItem[] {
             hideable: true,
             hint: 'Scans and PDFs, sorted and searchable',
             palette: { id: 'nav-documents', label: 'Go to Documents', description: 'Scans and PDFs, sorted and searchable', keywords: 'paperless scan pdf invoice contract archive files ocr', color: '#0891B2' },
+        },
+        // Contracts (v1.56.0): contracts and subscriptions, their cost and renewal dates
+        !!ws && route().has('contracts.index') && {
+            key: 'contracts',
+            label: 'Contracts',
+            icon: FileSignature,
+            href: route('contracts.index', ws),
+            active: current.startsWith('contracts.'),
+            hideable: true,
+            hint: 'Subscriptions and contracts, costs and renewal dates',
+            palette: { id: 'nav-contracts', label: 'Go to Contracts', description: 'Subscriptions and contracts, costs and renewal dates', keywords: 'subscription contract renewal cancel notice domain hosting insurance cost reminder', color: '#7C3AED' },
         },
     ];
 

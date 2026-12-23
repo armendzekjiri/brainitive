@@ -2124,7 +2124,7 @@ export interface WebhookDelivery {
 
 // ── Customisable sidebar (BRAI-106) ─────────────────────────────────────────
 /** Top-level sidebar entries a user may hide (Home and Inbox are always shown). */
-export type SidebarNavKey = 'my_work' | 'captures' | 'timesheet' | 'billing' | 'insights' | 'calendar' | 'booking_pages' | 'bookmarks' | 'snippets' | 'documents';
+export type SidebarNavKey = 'my_work' | 'captures' | 'timesheet' | 'billing' | 'insights' | 'calendar' | 'booking_pages' | 'bookmarks' | 'snippets' | 'documents' | 'contracts';
 /** Project groups in the sidebar; health / workload / releases are single rows (BRAI-286). */
 export type SidebarGroupKey = 'health' | 'workload' | 'releases' | 'boards' | 'lists' | 'plans' | 'helpdesks' | 'lead_forms' | 'pages' | 'whiteboards' | 'folders';
 /** What can be pinned; "page" covers pages, whiteboards and folders. */
@@ -2979,7 +2979,7 @@ export interface OfflineSnapshotRecord<T = unknown> {
 // ── Find anything (BRAI-55, v1.43.0) ─────────────────────────────────────────
 
 /** A content type of the search index (`search_entries.type`). */
-export type SearchType = 'item' | 'comment' | 'page' | 'ticket' | 'plan' | 'task' | 'snippet' | 'bookmark' | 'capture' | 'attachment' | 'ticket_attachment' | 'document';
+export type SearchType = 'item' | 'comment' | 'page' | 'ticket' | 'plan' | 'task' | 'snippet' | 'bookmark' | 'capture' | 'attachment' | 'ticket_attachment' | 'document' | 'contract';
 
 /* ── Documents (v1.56.0): the paperless archive ───────────────────────────── */
 
@@ -3044,8 +3044,96 @@ export interface DocumentCollectionPerson {
     role: 'viewer' | 'editor';
 }
 
+/* ── Contracts (v1.56.0): contracts and subscriptions ─────────────────────── */
+
+/** A built-in category (ContractCategories::ALL). `icon` names a Lucide icon (components/contracts/shared.tsx). */
+export interface ContractCategory {
+    key: string;
+    label: string;
+    icon: string;
+    color: string;
+    /** Only contracts the reader may open are counted. */
+    contracts_count: number;
+}
+
+/** A collection of contracts: the same rules as a document collection. */
+export interface ContractCollectionSummary {
+    uuid: string;
+    name: string;
+    description: string | null;
+    color: string | null;
+    visibility: DocumentCollectionVisibility;
+    contracts_count: number;
+    /** What the reader is in it: manager (creator, workspace admin), editor or viewer. */
+    access: 'manager' | 'editor' | 'viewer';
+    creator: { id: number; name: string } | null;
+}
+
+/** active: running; cancelled: cancelled, the term still runs; ended: over. */
+export type ContractStatus = 'active' | 'cancelled' | 'ended';
+
+/** Months between two payments; null = paid once. */
+export type ContractCycle = 1 | 3 | 6 | 12 | 24;
+
+/**
+ * A contract as the pages show it (Contracts::present). Days are Y-m-d in the reader's time zone. Everything from
+ * `status` to `yearly_cost` is derived on the server (ContractTerms): pages word it, they never compute it.
+ */
+export interface ContractSummary {
+    uuid: string;
+    name: string;
+    provider: string | null;
+    category: string;
+    /** Customer / contract number. */
+    reference: string | null;
+    amount: number | null;
+    /** ISO 4217. */
+    currency: string;
+    cycle_months: ContractCycle | null;
+    start_date: string | null;
+    /** The day the term that runs today ends: it expires or renews then. */
+    end_date: string | null;
+    auto_renews: boolean;
+    /** Days before `end_date` by which it must be cancelled. */
+    notice_days: number | null;
+    /** Days before `act_by` the person who added it is reminded. */
+    reminder_days: number | null;
+    cancelled_at: string | null;
+    /** Portal / login link (http or https only). */
+    url: string | null;
+    payment_method: string | null;
+    notes: string | null;
+    status: ContractStatus;
+    /** The last day to cancel (or the day it ends); null when there is nothing to act on. */
+    act_by: string | null;
+    remind_on: string | null;
+    /** 0 = today, negative = past. */
+    days_to_end: number | null;
+    days_to_act: number | null;
+    /** null for a one-time payment or without an amount. */
+    monthly_cost: number | null;
+    yearly_cost: number | null;
+    /** null = personal: only its creator sees it. */
+    collection: { uuid: string; name: string; color: string | null; visibility: DocumentCollectionVisibility } | null;
+    creator: { id: number; name: string } | null;
+    /** The scanned contract in Documents; null also when the reader may not open it (`document_hidden`). */
+    document: { uuid: string; title: string; url: string } | null;
+    document_hidden: boolean;
+    /** `personal`: the reader added it, so they can take it out of a collection. */
+    can: { update: boolean; personal: boolean };
+    show_url: string;
+}
+
+/** Contracts::costSummary(): what the running contracts cost, per currency (never converted). */
+export interface ContractCostTotal {
+    currency: string;
+    monthly: number;
+    yearly: number;
+    contracts: number;
+}
+
 /** Filter group / tab of the search page (SearchTypes::GROUPS). */
-export type SearchGroup = 'issues' | 'docs' | 'comments' | 'tickets' | 'tasks' | 'plans' | 'snippets' | 'bookmarks' | 'captures' | 'documents' | 'files';
+export type SearchGroup = 'issues' | 'docs' | 'comments' | 'tickets' | 'tasks' | 'plans' | 'snippets' | 'bookmarks' | 'captures' | 'documents' | 'contracts' | 'files';
 
 export interface SearchResult {
     /** "type:id" */

@@ -16,6 +16,8 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CaptureInboxController;
 use App\Http\Controllers\CommandPaletteController;
 use App\Http\Controllers\ContentReferenceController;
+use App\Http\Controllers\ContractCollectionController;
+use App\Http\Controllers\ContractController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DesktopDownloadController;
 use App\Http\Controllers\DocumentCollectionController;
@@ -410,6 +412,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::delete('documents/{document}', [DocumentController::class, 'destroy'])->name('documents.destroy');
         Route::get('documents/{document}/file', [DocumentController::class, 'file'])->name('documents.file');
         Route::post('documents/{document}/reread', [DocumentController::class, 'reread'])->middleware('throttle:30,1,documents.reread')->name('documents.reread');
+
+        // Contracts (workspace level, v1.56.0): contracts and subscriptions, their cost, renewal dates and reminders
+        Route::get('contracts', [ContractController::class, 'index'])->name('contracts.index');
+        Route::post('contracts', [ContractController::class, 'store'])->middleware('throttle:60,1,contracts.store')->name('contracts.store');
+        Route::post('contract-collections', [ContractCollectionController::class, 'store'])->name('contracts.collections.store');
+        Route::put('contract-collections/{collection}', [ContractCollectionController::class, 'update'])->name('contracts.collections.update');
+        Route::delete('contract-collections/{collection}', [ContractCollectionController::class, 'destroy'])->name('contracts.collections.destroy');
+        Route::post('contract-collections/{collection}/people', [ContractCollectionController::class, 'invite'])->name('contracts.collections.people.store');
+        Route::put('contract-collections/{collection}/people/{user}', [ContractCollectionController::class, 'updatePerson'])->name('contracts.collections.people.update');
+        Route::delete('contract-collections/{collection}/people/{user}', [ContractCollectionController::class, 'removePerson'])->name('contracts.collections.people.destroy');
+        Route::get('contracts/{contract}', [ContractController::class, 'show'])->name('contracts.show');
+        Route::put('contracts/{contract}', [ContractController::class, 'update'])->name('contracts.update');
+        Route::delete('contracts/{contract}', [ContractController::class, 'destroy'])->name('contracts.destroy');
 
         // Projects (nested under workspaces) - scoped to workspace
         Route::resource('projects', ProjectController::class)->scoped([

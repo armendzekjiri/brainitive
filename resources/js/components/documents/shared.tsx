@@ -24,6 +24,31 @@ const COLOR_CHOICES = [
 export const DOCUMENT_COLORS = COLOR_CHOICES.map((choice) => choice.value);
 
 /**
+ * What the collection dialogs (CollectionDialog, PeopleDialog) are about. Documents by default; Contracts
+ * (v1.56.0) has the same collections with its own routes and words and passes its own.
+ */
+export interface CollectionKind {
+    /** Ziggy route names: create / change a collection, invite a person, change their role, remove them. */
+    routes: { store: string; update: string; invite: string; role: string; remove: string };
+    /** What a collection holds, plural and lower case: "documents". */
+    things: string;
+    /** Placeholder of the name field. */
+    example: string;
+}
+
+export const DOCUMENT_COLLECTIONS: CollectionKind = {
+    routes: {
+        store: 'documents.collections.store',
+        update: 'documents.collections.update',
+        invite: 'documents.collections.people.store',
+        role: 'documents.collections.people.update',
+        remove: 'documents.collections.people.destroy',
+    },
+    things: 'documents',
+    example: 'Invoices 2026',
+};
+
+/**
  * While something is still being read, ask the server again every few seconds — but never during a
  * navigation (its answer would put the old list back), not in a hidden tab, and not for ever.
  */

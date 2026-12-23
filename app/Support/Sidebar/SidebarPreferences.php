@@ -32,9 +32,9 @@ class SidebarPreferences
 {
     /** Top-level entries a user may hide. Home and Inbox are always shown. */
     /** Entries only the web app has a screen for: the apps' navigation leaves them out (NavigationResource). */
-    public const NAV_WEB_ONLY = ['documents'];
+    public const NAV_WEB_ONLY = ['documents', 'contracts'];
 
-    public const NAV = ['my_work', 'captures', 'timesheet', 'billing', 'insights', 'calendar', 'booking_pages', 'bookmarks', 'snippets', 'documents'];
+    public const NAV = ['my_work', 'captures', 'timesheet', 'billing', 'insights', 'calendar', 'booking_pages', 'bookmarks', 'snippets', 'documents', 'contracts'];
 
     /**
      * Project groups in the sidebar, in their sidebar order: first the project views Health,
