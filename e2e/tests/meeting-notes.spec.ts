@@ -192,6 +192,9 @@ test.describe('meeting notes to issues', () => {
         await expect(dialog(page).getByLabel('Meeting notes')).toHaveCount(0);
         await pickMainBoard(page);
         await dialog(page).getByRole('button', { name: 'Extract action items' }).click();
+        // the click returns before the request has left the browser: wait for it (as the other journeys wait
+        // for the suggestions) before reading what was sent
+        await expect.poll(() => requests.length).toBe(1);
         expect(requests[0]).toMatchObject({ page: expect.any(String) });
         expect(requests[0].text).toBeUndefined();
 
