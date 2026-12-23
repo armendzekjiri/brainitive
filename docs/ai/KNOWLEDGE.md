@@ -2874,6 +2874,17 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 
 
 
+### The Docker image pins the redis extension (v1.56.1)
+- The v1.56.0 image did not build: `configure: error: Cannot find php_phpser_api.h`. `install-php-extensions redis`
+  takes the newest phpredis from PECL (6.4.0 since December 2026), and the `install-php-extensions` inside our
+  digest-pinned base image (2.12.6) answers "yes" to its new `phpser` question. The day before it "worked" only
+  because that layer came from the build cache; adding poppler / tesseract to the same `RUN` rebuilt it.
+- Pinning the base image by digest pins nothing that is downloaded during the build. Now `redis-6.3.0`; raise it
+  together with the base image, and check with
+  `docker run --rm <base image> install-php-extensions redis-<version>`.
+- Production is not Docker: a failed image build fails the **Release** workflow, not **Deploy**. The tag and the
+  GitHub Release of that version exist all the same; the image gets its version tags only from a new version.
+
 ### The sidebar's middle scrolls as one on short windows (v1.56.0)
 - The main list grew to 17 rows (Dashboard, Filters, Documents, Contracts, Tools). It does not shrink, so on a
   720px-high window the project's part (boards, "Add content") had no height left — four backlinks e2e journeys

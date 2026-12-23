@@ -133,6 +133,15 @@ const WELCOME_FEATURES = [
 
 const CHANGELOG = [
     {
+        version: 'v1.56.1',
+        title: 'The Docker image builds again',
+        tag: 'Fix',
+        date: '2026-12-23',
+        items: [
+            'Self-hosting with Docker: the image for v1.56.0 could not be built (a new version of the PHP Redis extension does not build in our base image), so the newest image was still v1.55.1. This release publishes the image with everything from v1.56.0.',
+        ],
+    },
+    {
         version: 'v1.56.0',
         title: 'Your dashboard, filters, documents, contracts and tools',
         tag: 'Major Feature',
