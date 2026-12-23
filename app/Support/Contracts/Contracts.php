@@ -18,10 +18,10 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Contracts (v1.56.0): contracts and subscriptions of a workspace. Lists, what a page shows of a contract, the
- * overview (cost per month / year, what needs attention), validation and the hand-over when someone leaves.
- * Callers authorize first (ContractPolicy / ContractCollectionPolicy). Dates and money are derived by
- * ContractTerms, here they are only collected.
+ * Contracts & warranties (v1.56.0): what runs in a workspace and when it ends. Lists, what a page shows of an
+ * entry, the overview (what is running, what ends soon, what needs attention), validation and the hand-over when
+ * someone leaves. Callers authorize first (ContractPolicy / ContractCollectionPolicy). Dates, reminders and money
+ * are derived by ContractTerms, here they are only collected.
  *
  * For dashboard widgets: `upcoming()` and `costSummary()`, both limited to what the user may open.
  */
@@ -49,11 +49,18 @@ final class Contracts
         'VUV', 'WST', 'XAF', 'XCD', 'XOF', 'XPF', 'YER', 'ZAR', 'ZMW', 'ZWG',
     ];
 
-    /** The fields of a contract a request may set (everything but where it lives and the linked document). */
+    /** The fields of an entry a request may set (everything but its kind, where it lives and the linked document). */
     private const FIELDS = [
-        'name', 'provider', 'category', 'reference', 'amount', 'currency', 'cycle_months', 'start_date', 'end_date', 'auto_renews',
-        'notice_days', 'reminder_days', 'cancelled_at', 'url', 'payment_method', 'notes',
+        'name', 'provider', 'reference', 'amount', 'currency', 'cycle_months', 'start_date', 'end_date', 'auto_renews',
+        'notice_days', 'cancelled_at', 'url', 'payment_method', 'notes',
+        'reminder_amount', 'reminder_unit', 'reminder_repeat_days', 'reminder_times',
     ];
+
+    /** What a warranty does not have: kept empty whatever a request sends. */
+    private const NOT_FOR_WARRANTIES = ['cycle_months' => null, 'auto_renews' => false, 'notice_days' => null, 'cancelled_at' => null, 'payment_method' => null];
+
+    /** What the form offers when a reminder is switched on: 3 months before, then every 3 days, 5 in total. */
+    public const REMINDER_DEFAULTS = ['reminder_amount' => 3, 'reminder_unit' => 'months', 'reminder_repeat_days' => 3, 'reminder_times' => 5];
 
     /** @return list<string> the common ones first, then the rest by code */
     public static function currencies(): array
@@ -62,7 +69,7 @@ final class Contracts
     }
 
     /**
-     * Validation of a contract's fields. `$partial`: an update that sends only what changes.
+     * Validation of an entry's fields. `$partial`: an update that sends only what changes.
      *
      * @return array<string, list<mixed>>
      */
@@ -71,7 +78,6 @@ final class Contracts
         $rules = [
             'name' => ['required', 'string', 'max:160'],
             'provider' => ['nullable', 'string', 'max:160'],
-            'category' => ['required', Rule::in(ContractCategories::keys())],
             'reference' => ['nullable', 'string', 'max:120'],
             // what the column holds: 10 digits before the point, 2 after
             'amount' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
@@ -81,22 +87,31 @@ final class Contracts
             'end_date' => ['nullable', 'date_format:Y-m-d'],
             'auto_renews' => ['boolean'],
             'notice_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
-            'reminder_days' => ['nullable', 'integer', 'min:0', 'max:365'],
             'cancelled_at' => ['nullable', 'date_format:Y-m-d'],
             // a link people click: web addresses only, never javascript: or data:
             'url' => ['nullable', 'string', 'max:2000', 'url:http,https'],
             'payment_method' => ['nullable', 'string', 'max:80'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            // the first reminder: so many days / weeks / months before the day to act; empty = no reminder
+            'reminder_amount' => ['nullable', 'integer', 'min:1', 'max:999'],
+            'reminder_unit' => ['nullable', Rule::in(Contract::REMINDER_UNITS)],
+            // then every N days (empty = only once), so many in total
+            'reminder_repeat_days' => ['nullable', 'integer', 'min:1', 'max:90'],
+            'reminder_times' => ['nullable', 'integer', 'min:1', 'max:20'],
             'collection' => ['nullable', 'uuid'],
             'document' => ['nullable', 'uuid'],
         ];
 
-        return $partial ? array_map(fn (array $rule) => ['sometimes', ...$rule], $rules) : $rules;
+        return $partial
+            ? array_map(fn (array $rule) => ['sometimes', ...$rule], $rules)
+            // what an entry is, is said once, when it is created
+            : [...$rules, 'kind' => ['required', Rule::in(Contract::KINDS)]];
     }
 
     /**
-     * The validated fields of a new contract, or the changes to `$contract`. `collection` and `document` (uuids)
-     * are returned as sent, for the controller to resolve against what the user may open.
+     * The validated fields of a new entry (with its `kind`), or the changes to `$contract` (never its kind).
+     * `collection` and `document` (uuids) are returned as sent, for the controller to resolve against what the
+     * user may open. A warranty never gets what it does not have (cycle, renewal, notice period, cancellation).
      *
      * @return array<string, mixed>
      *
@@ -112,8 +127,9 @@ final class Contracts
         $validator = Validator::make($input, self::rules($contract !== null), [
             'url.url' => 'Enter a web address that starts with http:// or https://.',
             'currency.in' => 'Choose a currency from the list.',
-            'category.in' => 'Choose a category from the list.',
+            'kind.in' => 'Choose a contract or a warranty.',
             'cycle_months.in' => 'Choose a billing cycle from the list.',
+            'reminder_unit.in' => 'Choose days, weeks or months.',
         ]);
         // the term cannot end before it started: against the stored day when only one of them is sent
         $validator->after(function ($validator) use ($contract) {
@@ -124,7 +140,7 @@ final class Contracts
             $start = array_key_exists('start_date', $data) ? $data['start_date'] : $contract?->start_date?->toDateString();
             $end = array_key_exists('end_date', $data) ? $data['end_date'] : $contract?->end_date?->toDateString();
             if ($start && $end && $end < $start) {
-                $validator->errors()->add('end_date', 'The term cannot end before the contract started.');
+                $validator->errors()->add('end_date', 'It cannot end before it started.');
             }
         });
         $data = $validator->validate();
@@ -136,8 +152,43 @@ final class Contracts
         if (array_key_exists('auto_renews', $fields)) {
             $fields['auto_renews'] = (bool) $fields['auto_renews'];
         }
+        $kind = $contract?->kind ?? $data['kind'];
+        if ($kind === Contract::WARRANTY) {
+            $fields = [...array_diff_key($fields, self::NOT_FOR_WARRANTIES), ...($contract ? array_intersect_key(self::NOT_FOR_WARRANTIES, $fields) : self::NOT_FOR_WARRANTIES)];
+        }
+        $fields = self::reminderFields($fields, $contract);
 
-        return [...$fields, ...array_intersect_key($data, array_flip(['collection', 'document']))];
+        return [...($contract ? [] : ['kind' => $kind]), ...$fields, ...array_intersect_key($data, array_flip(['collection', 'document']))];
+    }
+
+    /**
+     * The four reminder columns as one consistent setting, from what was sent on top of what is stored: no amount =
+     * no reminder at all; without "every N days" there is exactly one; a single reminder repeats nothing.
+     *
+     * @param  array<string, mixed>  $fields
+     * @return array<string, mixed>
+     */
+    private static function reminderFields(array $fields, ?Contract $contract): array
+    {
+        $keys = ['reminder_amount', 'reminder_unit', 'reminder_repeat_days', 'reminder_times'];
+        if (array_intersect_key($fields, array_flip($keys)) === [] && $contract !== null) {
+            return $fields; // an update that is not about the reminder
+        }
+        $now = fn (string $key) => array_key_exists($key, $fields) ? $fields[$key] : $contract?->getAttribute($key);
+        if ($now('reminder_amount') === null) {
+            return [...$fields, 'reminder_amount' => null, 'reminder_unit' => null, 'reminder_repeat_days' => null, 'reminder_times' => 1];
+        }
+        $every = $now('reminder_repeat_days');
+        $times = (int) ($now('reminder_times') ?? 1);
+        $repeats = $every !== null && $times > 1;
+
+        return [
+            ...$fields,
+            'reminder_amount' => (int) $now('reminder_amount'),
+            'reminder_unit' => $now('reminder_unit') ?? 'days',
+            'reminder_repeat_days' => $repeats ? (int) $every : null,
+            'reminder_times' => $repeats ? $times : 1,
+        ];
     }
 
     /**
@@ -158,11 +209,11 @@ final class Contracts
     }
 
     /**
-     * The contracts of a view: `in` = "personal", a collection's uuid, or nothing (everything the user may see).
-     * `$collection` is one the caller already checked the user may open. Words are matched in name, provider,
-     * reference and notes.
+     * The entries of a view: `in` = "personal", a collection's uuid, or nothing (everything the user may see);
+     * `kind` = contract | warranty, or nothing (both). `$collection` is one the caller already checked the user may
+     * open. Words are matched in name, provider, reference and notes.
      *
-     * @param  array{in?: ?string, category?: ?string, q?: ?string}  $filters
+     * @param  array{in?: ?string, kind?: ?string, q?: ?string}  $filters
      */
     public static function listed(Workspace $workspace, User $user, array $filters, ?ContractCollection $collection): Builder
     {
@@ -176,8 +227,8 @@ final class Contracts
         } else {
             $query->visibleTo($user);
         }
-        if (($category = trim((string) ($filters['category'] ?? ''))) !== '') {
-            $query->where('category', $category);
+        if (in_array($filters['kind'] ?? null, Contract::KINDS, true)) {
+            $query->where('kind', $filters['kind']);
         }
         if (($q = trim((string) ($filters['q'] ?? ''))) !== '') {
             $like = '%'.addcslashes($q, '%_\\').'%';
@@ -214,32 +265,37 @@ final class Contracts
 
         $rows = $contracts->map(function (Contract $contract) use ($user, $workspace, $today, $access, $documents) {
             $terms = ContractTerms::of($contract, $today)->toArray();
+            $warranty = $contract->isWarranty();
             $collection = $contract->collection;
             $role = $collection ? ($access[$collection->id] ?? 'viewer') : ($contract->created_by === $user->id ? 'manager' : 'viewer');
             $document = $contract->document_id ? ($documents[$contract->document_id] ?? null) : null;
 
             return [
                 'uuid' => $contract->uuid,
+                'kind' => $warranty ? Contract::WARRANTY : Contract::CONTRACT,
                 'name' => $contract->name,
                 'provider' => $contract->provider,
-                'category' => isset(ContractCategories::ALL[$contract->category]) ? $contract->category : ContractCategories::DEFAULT,
                 'reference' => $contract->reference,
                 'amount' => $contract->amount === null ? null : (float) $contract->amount,
                 'currency' => $contract->currency,
-                'cycle_months' => $contract->cycle_months,
+                'cycle_months' => $warranty ? null : $contract->cycle_months,
                 'start_date' => $contract->start_date?->toDateString(),
                 // the end of the term that runs today (an auto-renewing contract's stored day moved forward)
                 'end_date' => $terms['end_date'],
-                'auto_renews' => (bool) $contract->auto_renews,
-                'notice_days' => $contract->notice_days,
-                'reminder_days' => $contract->reminder_days,
-                'cancelled_at' => $contract->cancelled_at?->toDateString(),
+                'auto_renews' => ! $warranty && $contract->auto_renews,
+                'notice_days' => $warranty ? null : $contract->notice_days,
+                'cancelled_at' => $warranty ? null : $contract->cancelled_at?->toDateString(),
+                // the reminder as it is set; what this term's reminders are doing is `reminders`
+                'reminder_amount' => $contract->reminder_amount,
+                'reminder_unit' => $contract->reminder_unit,
+                'reminder_repeat_days' => $contract->reminder_repeat_days,
+                'reminder_times' => $contract->reminder_times,
+                'reminders' => $terms['reminders'],
                 'url' => self::safeUrl($contract->url),
                 'payment_method' => $contract->payment_method,
                 'notes' => $contract->notes,
                 'status' => $terms['status'],
                 'act_by' => $terms['act_by'],
-                'remind_on' => $terms['remind_on'],
                 'days_to_end' => $terms['days_to_end'],
                 'days_to_act' => $terms['days_to_act'],
                 'monthly_cost' => $terms['monthly_cost'],
@@ -249,7 +305,12 @@ final class Contracts
                 'document' => $document ? ['uuid' => $document->uuid, 'title' => $document->title, 'url' => route('documents.show', [$workspace->slug, $document->uuid])] : null,
                 // a scan is linked, but this reader may not open it: the page says so without naming it
                 'document_hidden' => $contract->document_id !== null && $document === null,
-                'can' => ['update' => in_array($role, ['manager', 'editor'], true), 'personal' => $contract->created_by === $user->id],
+                'can' => [
+                    'update' => in_array($role, ['manager', 'editor'], true),
+                    'personal' => $contract->created_by === $user->id,
+                    // the reminders are the creator's: they stop them, and so does anyone who may change the entry
+                    'stop' => $contract->created_by === $user->id || in_array($role, ['manager', 'editor'], true),
+                ],
                 'show_url' => route('contracts.show', [$workspace->slug, $contract->uuid]),
             ];
         })->all();
@@ -277,9 +338,9 @@ final class Contracts
     }
 
     /**
-     * What needs attention next: running contracts the user may open whose act-by day (the last day to cancel,
-     * or the day they end) is within `$days` days, soonest first. Each entry is a contract as `present()` gives
-     * it (name, provider, category, cost, `status`, `end_date`, `act_by`, `days_to_act`, `show_url`, …).
+     * What needs attention next: running contracts and valid warranties the user may open whose day to act (the
+     * last day to cancel, or the day they end) is within `$days` days, soonest first. Each entry is as `present()`
+     * gives it (`kind`, name, provider, cost, `status`, `auto_renews`, `end_date`, `act_by`, `days_to_act`, `show_url`, …).
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -287,7 +348,7 @@ final class Contracts
     {
         $today = ContractTerms::todayFor($user);
         $due = Contract::query()->where('workspace_id', $workspace->id)->visibleTo($user)
-            ->whereNull('cancelled_at')->whereNotNull('end_date')
+            ->whereNotNull('end_date')
             ->get()
             ->filter(fn (Contract $contract) => ContractTerms::of($contract, $today)->needsAttention($days))
             ->values();
@@ -296,10 +357,11 @@ final class Contracts
     }
 
     /**
-     * What the contracts the user may open cost, per currency (never converted): the running ones with an amount
-     * and a billing cycle. Ended contracts and one-time payments count in neither sum.
+     * What is running among what the user may open, and what the running contracts cost per currency (never
+     * converted): the ones with an amount and a billing cycle. Ended contracts, one-time payments and warranties
+     * count in neither sum. `running` = contracts that are not over, `warranties` = warranties that still hold.
      *
-     * @return array{today: string, running: int, totals: list<array{currency: string, monthly: float, yearly: float, contracts: int}>}
+     * @return array{today: string, running: int, warranties: int, totals: list<array{currency: string, monthly: float, yearly: float, contracts: int}>}
      */
     public static function costSummary(User $user, Workspace $workspace): array
     {
@@ -309,20 +371,26 @@ final class Contracts
         );
     }
 
-    /** What the cost of a contract and its status are computed from. */
-    public const COST_COLUMNS = ['id', 'amount', 'currency', 'cycle_months', 'end_date', 'auto_renews', 'cancelled_at'];
+    /** What the cost of an entry and its status are computed from. */
+    public const COST_COLUMNS = ['id', 'kind', 'amount', 'currency', 'cycle_months', 'end_date', 'auto_renews', 'cancelled_at'];
 
     /**
      * @param  Collection<int, Contract>  $contracts
-     * @return array{today: string, running: int, totals: list<array{currency: string, monthly: float, yearly: float, contracts: int}>}
+     * @return array{today: string, running: int, warranties: int, totals: list<array{currency: string, monthly: float, yearly: float, contracts: int}>}
      */
     public static function summarize(Collection $contracts, string $today): array
     {
         $running = 0;
+        $warranties = 0;
         $totals = [];
         foreach ($contracts as $contract) {
             $terms = ContractTerms::of($contract, $today);
             if ($terms->status() === ContractTerms::ENDED) {
+                continue;
+            }
+            if ($contract->isWarranty()) {
+                $warranties++;
+
                 continue;
             }
             $running++;
@@ -340,6 +408,7 @@ final class Contracts
         return [
             'today' => $today,
             'running' => $running,
+            'warranties' => $warranties,
             'totals' => array_map(fn (array $total) => [...$total, 'monthly' => round($total['monthly'], 2), 'yearly' => round($total['yearly'], 2)], $totals),
         ];
     }
@@ -413,11 +482,14 @@ final class Contracts
     /** How often a contract is paid, in words. */
     public const CYCLE_LABELS = [1 => 'monthly', 3 => 'quarterly', 6 => 'every 6 months', 12 => 'yearly', 24 => 'every 2 years'];
 
-    /** "Hetzner · 12.00 EUR monthly" for notifications (pages format money in the reader's locale); null without both. */
+    /**
+     * "Hetzner · 12.00 EUR monthly" for notifications (pages format money in the reader's locale); a warranty: where
+     * it was bought and the price. null without both.
+     */
     public static function costLine(Contract $contract): ?string
     {
         $cost = $contract->amount === null ? null
-            : number_format((float) $contract->amount, 2, '.', ',').' '.$contract->currency.' '.(self::CYCLE_LABELS[$contract->cycle_months] ?? 'once');
+            : number_format((float) $contract->amount, 2, '.', ',').' '.$contract->currency.($contract->isWarranty() ? '' : ' '.(self::CYCLE_LABELS[$contract->cycle_months] ?? 'once'));
         $parts = array_filter([$contract->provider, $cost], fn (?string $part) => $part !== null && $part !== '');
 
         return $parts === [] ? null : implode(' · ', $parts);

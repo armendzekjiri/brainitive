@@ -24,14 +24,16 @@ class ContractSearchTest extends ContractsTestCase
     {
         $private = $this->collection($this->editor);
         $private->collaborators()->attach($this->viewer->id, ['role' => 'viewer']);
-        $filed = $this->contract($this->editor, $private, ['name' => 'Cloud server', 'provider' => 'Quokkahost', 'category' => 'hosting', 'reference' => 'KD-4711', 'notes' => 'Falkenstein, backups nightly']);
-        $personal = $this->contract($this->editor, null, ['name' => 'Quokkahost mail', 'category' => 'telecom', 'notes' => 'My own mailbox']);
+        $filed = $this->contract($this->editor, $private, ['name' => 'Cloud server', 'provider' => 'Quokkahost', 'reference' => 'KD-4711', 'notes' => 'Falkenstein, backups nightly']);
+        $personal = $this->warranty($this->editor, null, ['name' => 'Quokkahost router', 'reference' => 'SN-99', 'notes' => 'My own mailbox']);
 
         $this->assertSame(["contract:{$filed->id}", "contract:{$personal->id}"], $this->found($this->editor, 'quokkahost'));
         $this->assertSame(["contract:{$filed->id}"], $this->found($this->editor, 'backups'));
         $this->assertSame(["contract:{$filed->id}"], $this->found($this->editor, 'KD-4711'));
-        // the category's label is searched, too
-        $this->assertSame(["contract:{$personal->id}"], $this->found($this->editor, 'internet'));
+        // what kind of entry it is, is searched too — and nothing of the categories there once were
+        $this->assertSame(["contract:{$personal->id}"], $this->found($this->editor, 'warranty'));
+        $this->assertSame(["contract:{$personal->id}"], $this->found($this->editor, 'SN-99'));
+        $this->assertSame([], $this->found($this->editor, 'hosting'));
         // the admin and someone invited: the collection, never a personal contract
         $this->assertSame(["contract:{$filed->id}"], $this->found($this->owner, 'quokkahost'));
         $this->assertSame(["contract:{$filed->id}"], $this->found($this->viewer, 'quokkahost'));
@@ -66,7 +68,7 @@ class ContractSearchTest extends ContractsTestCase
 
     public function test_a_personal_contract_handed_over_is_found_by_its_new_owner_only(): void
     {
-        $personal = $this->contract($this->editor, null, ['name' => 'Numbat insurance', 'category' => 'insurance']);
+        $personal = $this->contract($this->editor, null, ['name' => 'Numbat insurance']);
         $this->assertSame(["contract:{$personal->id}"], $this->found($this->editor, 'numbat'));
         $this->assertSame([], $this->found($this->owner, 'numbat'));
 
@@ -100,11 +102,12 @@ class ContractSearchTest extends ContractsTestCase
         $scan = Document::factory()->create(['workspace_id' => $this->workspace->id, 'created_by' => $this->editor->id, 'title' => 'Lease, signed']);
         $notMine = Document::factory()->create(['workspace_id' => $this->workspace->id, 'created_by' => $this->colleague->id, 'title' => 'Someone else’s scan']);
         $this->contract($this->editor, $collection, [
-            'name' => 'Flat', 'provider' => 'Hausverwaltung Nord', 'category' => 'rent', 'reference' => 'M-22', 'amount' => '950.00', 'cycle_months' => 1,
-            'start_date' => '2024-05-01', 'end_date' => '2027-04-30', 'auto_renews' => true, 'notice_days' => 90, 'reminder_days' => 30,
+            'name' => 'Flat', 'provider' => 'Hausverwaltung Nord', 'reference' => 'M-22', 'amount' => '950.00', 'cycle_months' => 1,
+            'start_date' => '2024-05-01', 'end_date' => '2027-04-30', 'auto_renews' => true, 'notice_days' => 90,
+            'reminder_amount' => 3, 'reminder_unit' => 'months', 'reminder_repeat_days' => 3, 'reminder_times' => 5, 'reminders_stopped_for' => '2027-04-30',
             'url' => 'https://portal.example/m-22', 'payment_method' => 'Standing order', 'notes' => 'Deposit: three months', 'document_id' => $scan->id,
         ]);
-        $this->contract($this->editor, null, ['name' => 'Gym', 'category' => 'memberships', 'document_id' => $notMine->id]);
+        $this->warranty($this->editor, null, ['name' => 'Gym bike', 'provider' => 'Decathlon', 'amount' => 399, 'start_date' => '2026-03-01', 'end_date' => '2028-03-01', 'document_id' => $notMine->id]);
         $this->contract($this->colleague, $collection, ['name' => 'Cora’s phone plan']);
 
         $this->actingAs($this->editor)->postJson(route('profile.data-export.store'))->assertStatus(202);
@@ -112,16 +115,19 @@ class ContractSearchTest extends ContractsTestCase
         $this->assertTrue($zip->open(Storage::disk('local')->path(DataExport::latest('id')->firstOrFail()->file_path)));
 
         $contracts = json_decode((string) $zip->getFromName('contracts.json'), true);
-        $this->assertSame(['Flat', 'Gym'], array_column($contracts, 'name'));
+        $this->assertSame(['Flat', 'Gym bike'], array_column($contracts, 'name'));
         $this->assertSame([
-            'name' => 'Flat', 'workspace' => $this->workspace->name, 'collection' => 'Household', 'provider' => 'Hausverwaltung Nord', 'category' => 'rent',
+            'kind' => 'contract', 'name' => 'Flat', 'workspace' => $this->workspace->name, 'collection' => 'Household', 'provider' => 'Hausverwaltung Nord',
             'reference' => 'M-22', 'amount' => 950.0, 'currency' => 'EUR', 'paid_every_months' => 1, 'start_date' => '2024-05-01', 'end_date' => '2027-04-30',
-            'auto_renews' => true, 'notice_days' => 90, 'reminder_days' => 30, 'cancelled_at' => null, 'url' => 'https://portal.example/m-22',
+            'auto_renews' => true, 'notice_days' => 90,
+            'reminder' => ['first' => '3 months before', 'every_days' => 3, 'times' => 5, 'stopped_for_term_ending' => '2027-04-30'],
+            'cancelled_at' => null, 'url' => 'https://portal.example/m-22',
             'payment_method' => 'Standing order', 'notes' => 'Deposit: three months', 'document' => 'Lease, signed',
         ], array_diff_key($contracts[0], ['created_at' => 1, 'updated_at' => 1]));
         $this->assertNotNull($contracts[0]['created_at']);
         // personal, and its scan is someone else's document: not named
-        $this->assertSame([null, null, null], [$contracts[1]['collection'], $contracts[1]['document'], $contracts[1]['amount']]);
+        $this->assertSame(['warranty', null, null, 399.0, 'Decathlon', '2028-03-01', null], [$contracts[1]['kind'], $contracts[1]['collection'], $contracts[1]['document'], $contracts[1]['amount'], $contracts[1]['provider'], $contracts[1]['end_date'], $contracts[1]['reminder']]);
+        $this->assertArrayNotHasKey('category', $contracts[0]);
         $this->assertSame('Household', json_decode((string) $zip->getFromName('contract_collections.json'), true)[0]['name']);
         $this->assertStringNotContainsString('phone plan', (string) $zip->getFromName('contracts.json'));
         $this->assertStringContainsString('contracts.json', (string) $zip->getFromName('README.txt'));

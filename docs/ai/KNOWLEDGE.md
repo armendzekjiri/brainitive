@@ -2924,3 +2924,36 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
   is a `member`, which is why the journey only lets them read.
 - **Not counted in `WorkspaceUsageMeter`** (rows are tiny and there are no files). Add `['contracts', [], 'workspace_id']`
   to `CONTENT` if Cloud limits should include them.
+
+#### Rework the same day: warranties, no categories, reminders as a series (feat/contracts-warranties)
+The owner tried the first version and changed its shape. What the notes above say about categories, `reminder_days`
+and "sent once per contract and term" is superseded by this:
+- **Two kinds in one table** (`contracts.kind`): a warranty reuses the columns under other labels (`provider` = bought
+  from, `start_date` = bought on, `end_date` = warranty until, `reference` = serial / order number, `amount` = price).
+  What it does not have (cycle, renewal, notice, cancellation, payment method) is nulled in `Contracts::validated()`
+  **and** ignored in `ContractTerms` — a row that carries such values anyway (factory, import) still behaves as a
+  warranty. The kind is set on create and silently ignored on update.
+- **Categories are gone** (the owner: "why categories when we have collections?"). Two sorting systems on one page
+  confuse; do not add a second one back. Rows get their icon from the kind and their colour from the collection.
+- **Not a budget tool:** the overview counts what is running and what ends; money is one secondary line. Keep cost out
+  of headlines. `Contracts::costSummary()` kept its keys (the dashboard widget reads `totals`) and gained `warranties`.
+- **"Ending" is not "to act on":** `endsWithin()` = what stops running (warranties, non-renewing or cancelled
+  contracts); `needsAttention()` = the day to act is near (also auto-renewing ones). Two tiles, two questions.
+- **The reminder series:** n-th reminder = first day + n × `reminder_repeat_days`, first day = day to act −
+  `reminder_amount` `reminder_unit` (months with `subMonthsNoOverflow`: 31 May − 3 months = 28 / 29 Feb), cut at the
+  day to act (so "5 times" can be fewer — the notification's "of N" is the cut count). `reminderDue()` returns the
+  **latest** index whose day has come: after days without a run one reminder goes out, never a burst, and skipped
+  ones are never caught up. Consequence: a series whose days are all past when the entry is created sends its last
+  one ("Reminder 5 of 5") right away.
+- **Stop is per term:** `reminders_stopped_for` holds the end date of the term it was stopped for; a renewal (or a
+  corrected end date) is another term and reminds again without anybody resetting anything. Stopping is a POST on the
+  entry — never a link in an email (mail scanners open links).
+- **State shown on the page** comes from two columns written by the command with a query update (`last_reminder_for`,
+  `last_reminder_number`), not from `sent_item_reminders` (which stays the dedup, key `contract:<id>:<term>:<n>`):
+  the list would need a LIKE over that table for every row otherwise.
+- **The dialog follows the server:** the page keeps the open entry's uuid and reads the entry from its props on every
+  render, so "Stop reminding me" (which reloads the props with `preserveState`) updates the open dialog; the form
+  itself resets only when the dialog opens.
+- **A GET on a POST-only route answers 404 here, not 405** (a catch-all route): assert "not 2xx and nothing changed".
+- **Changing an unreleased migration** (`2026_12_23_100000_create_contracts_tables.php` was edited in place): every
+  database that ran the first version must be rebuilt (`migrate:fresh` on test / e2e databases; by hand on dev).

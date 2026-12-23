@@ -424,7 +424,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('documents/{document}/file', [DocumentController::class, 'file'])->name('documents.file');
         Route::post('documents/{document}/reread', [DocumentController::class, 'reread'])->middleware('throttle:30,1,documents.reread')->name('documents.reread');
 
-        // Contracts (workspace level, v1.56.0): contracts and subscriptions, their cost, renewal dates and reminders
+        // Contracts & warranties (workspace level, v1.56.0): what runs, when it renews or ends, and reminders before that
         Route::get('contracts', [ContractController::class, 'index'])->name('contracts.index');
         Route::post('contracts', [ContractController::class, 'store'])->middleware('throttle:60,1,contracts.store')->name('contracts.store');
         Route::post('contract-collections', [ContractCollectionController::class, 'store'])->name('contracts.collections.store');
@@ -436,6 +436,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('contracts/{contract}', [ContractController::class, 'show'])->name('contracts.show');
         Route::put('contracts/{contract}', [ContractController::class, 'update'])->name('contracts.update');
         Route::delete('contracts/{contract}', [ContractController::class, 'destroy'])->name('contracts.destroy');
+        Route::post('contracts/{contract}/reminders/stop', [ContractController::class, 'stopReminders'])->name('contracts.reminders.stop');
+        Route::post('contracts/{contract}/reminders/resume', [ContractController::class, 'resumeReminders'])->name('contracts.reminders.resume');
 
         // Projects (nested under workspaces) - scoped to workspace
         Route::resource('projects', ProjectController::class)->scoped([

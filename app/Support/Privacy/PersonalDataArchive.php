@@ -928,8 +928,8 @@ final class PersonalDataArchive
     }
 
     /**
-     * Contracts and subscriptions the person added (v1.56.0), and the contract collections they created. The
-     * linked scan is named by its title only when it is one of their own documents (it is in documents.json then).
+     * Contracts, subscriptions and warranties the person added (v1.56.0), and the collections they created for them.
+     * The linked scan is named by its title only when it is one of their own documents (it is in documents.json then).
      */
     private function contracts(): void
     {
@@ -952,17 +952,18 @@ final class PersonalDataArchive
             ->leftJoin('contract_collections as c', 'c.id', '=', 'k.collection_id')
             ->leftJoin('documents as d', fn ($join) => $join->on('d.id', '=', 'k.document_id')->where('d.created_by', $uid))
             ->select([
-                'k.id', 'k.name', 'k.provider', 'k.category', 'k.reference', 'k.amount', 'k.currency', 'k.cycle_months', 'k.start_date', 'k.end_date',
-                'k.auto_renews', 'k.notice_days', 'k.reminder_days', 'k.cancelled_at', 'k.url', 'k.payment_method', 'k.notes', 'k.created_at', 'k.updated_at',
+                'k.id', 'k.kind', 'k.name', 'k.provider', 'k.reference', 'k.amount', 'k.currency', 'k.cycle_months', 'k.start_date', 'k.end_date',
+                'k.auto_renews', 'k.notice_days', 'k.cancelled_at', 'k.url', 'k.payment_method', 'k.notes', 'k.created_at', 'k.updated_at',
+                'k.reminder_amount', 'k.reminder_unit', 'k.reminder_repeat_days', 'k.reminder_times', 'k.reminders_stopped_for',
                 'c.name as collection', 'w.name as workspace', 'd.title as document',
             ]);
 
         $this->jsonRows('contracts.json', $rows->lazyById(200, 'k.id', 'id'), fn ($r) => [
+            'kind' => $r->kind, // contract | warranty
             'name' => $r->name,
             'workspace' => $r->workspace,
             'collection' => $r->collection, // null: personal
-            'provider' => $r->provider,
-            'category' => $r->category,
+            'provider' => $r->provider, // a warranty: where it was bought
             'reference' => $r->reference,
             'amount' => $r->amount === null ? null : (float) $r->amount,
             'currency' => $r->currency,
@@ -971,7 +972,13 @@ final class PersonalDataArchive
             'end_date' => $r->end_date,
             'auto_renews' => (bool) $r->auto_renews,
             'notice_days' => $r->notice_days === null ? null : (int) $r->notice_days,
-            'reminder_days' => $r->reminder_days === null ? null : (int) $r->reminder_days,
+            // null: no reminder. Else the first one so long before the day to act, then every N days, so many in total
+            'reminder' => $r->reminder_amount === null ? null : [
+                'first' => (int) $r->reminder_amount.' '.$r->reminder_unit.' before',
+                'every_days' => $r->reminder_repeat_days === null ? null : (int) $r->reminder_repeat_days,
+                'times' => (int) $r->reminder_times,
+                'stopped_for_term_ending' => $r->reminders_stopped_for,
+            ],
             'cancelled_at' => $r->cancelled_at,
             'url' => $r->url,
             'payment_method' => $r->payment_method,
@@ -1165,8 +1172,8 @@ final class PersonalDataArchive
         documents.json         Documents you uploaded or scanned: title, sender, date, tags, notes and the text
                                read from them; copies are in files/documents/ (when they add up to 500 MB or
                                less; otherwise "file" is empty: download them from Documents or ask us).
-        contract_collections.json  Contract collections you created.
-        contracts.json         Contracts and subscriptions you added: provider, cost and billing cycle, dates,
+        contract_collections.json  Collections of contracts and warranties you created.
+        contracts.json         Contracts, subscriptions and warranties you added: provider or shop, cost, dates,
                                notice period, reminder, link, payment method and notes.
         files/                 Your profile photo and your uploaded files.
 

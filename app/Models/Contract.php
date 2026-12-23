@@ -10,26 +10,41 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * A contract or subscription (v1.56.0): who the provider is, what it costs and how often, the dates of the
- * current term, the notice period and a reminder. It lives in a collection, or — `collection_id` null — it is
- * personal: only its creator sees it.
+ * A contract / subscription or a warranty (v1.56.0), told apart by `kind`. A contract: who the provider is, what it
+ * costs and how often, the dates of the current term, the notice period. A warranty: where and when it was bought
+ * (`provider`, `start_date`), until when it holds (`end_date`), the price (`amount`, paid once) and the serial or
+ * order number (`reference`); it has no cycle, renewal, notice period or cancellation — Contracts::validated() keeps
+ * those empty. An entry lives in a collection, or — `collection_id` null — it is personal: only its creator sees it.
  *
  * `end_date` is the day the current term ends (it expires or renews then). What follows from the stored fields —
- * status, the last day to cancel, cost per month / year — is computed by App\Support\Contracts\ContractTerms,
- * never here and never in a page.
+ * status, the last day to act, the reminder days, cost per month / year — is computed by
+ * App\Support\Contracts\ContractTerms, never here and never in a page.
  */
 class Contract extends Model
 {
     use HasFactory;
 
+    public const CONTRACT = 'contract';
+
+    public const WARRANTY = 'warranty';
+
+    /** What an entry is. Set when it is created, never changed. */
+    public const KINDS = [self::CONTRACT, self::WARRANTY];
+
     /** Months between two payments; no cycle = paid once. */
     public const CYCLES = [1, 3, 6, 12, 24];
 
+    /** The first reminder comes so many of these before the day to act. */
+    public const REMINDER_UNITS = ['days', 'weeks', 'months'];
+
     protected $fillable = [
-        'uuid', 'workspace_id', 'collection_id', 'created_by', 'name', 'provider', 'category', 'reference', 'amount', 'currency',
-        'cycle_months', 'start_date', 'end_date', 'auto_renews', 'notice_days', 'reminder_days', 'cancelled_at', 'url',
-        'payment_method', 'notes', 'document_id',
+        'uuid', 'workspace_id', 'collection_id', 'created_by', 'kind', 'name', 'provider', 'reference', 'amount', 'currency',
+        'cycle_months', 'start_date', 'end_date', 'auto_renews', 'notice_days', 'cancelled_at', 'url', 'payment_method', 'notes', 'document_id',
+        'reminder_amount', 'reminder_unit', 'reminder_repeat_days', 'reminder_times', 'reminders_stopped_for',
     ];
+
+    /** A new model is a contract with one reminder at most, as the columns' defaults say. */
+    protected $attributes = ['kind' => self::CONTRACT, 'reminder_times' => 1];
 
     protected function casts(): array
     {
@@ -41,7 +56,12 @@ class Contract extends Model
             'cancelled_at' => 'date:Y-m-d',
             'auto_renews' => 'boolean',
             'notice_days' => 'integer',
-            'reminder_days' => 'integer',
+            'reminder_amount' => 'integer',
+            'reminder_repeat_days' => 'integer',
+            'reminder_times' => 'integer',
+            'reminders_stopped_for' => 'date:Y-m-d',
+            'last_reminder_for' => 'date:Y-m-d',
+            'last_reminder_number' => 'integer',
         ];
     }
 
@@ -80,7 +100,12 @@ class Contract extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
-    /** The scanned contract in Documents. Show it only to people who may open that document. */
+    public function isWarranty(): bool
+    {
+        return $this->kind === self::WARRANTY;
+    }
+
+    /** The scanned contract (a warranty: the receipt) in Documents. Show it only to people who may open that document. */
     public function document(): BelongsTo
     {
         return $this->belongsTo(Document::class);

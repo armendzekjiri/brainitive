@@ -74,11 +74,16 @@ abstract class ContractsTestCase extends TestCase
         return Contract::factory()->create(['workspace_id' => $this->workspace->id, 'created_by' => $creator->id, 'collection_id' => $collection?->id, ...$attributes]);
     }
 
+    protected function warranty(User $creator, ?ContractCollection $collection = null, array $attributes = []): Contract
+    {
+        return $this->contract($creator, $collection, ['kind' => Contract::WARRANTY, ...$attributes]);
+    }
+
     /** Add a contract through the page's form; `collection` is the uuid of where it goes (null = personal). */
     protected function add(User $user, array $fields = [], ?ContractCollection $collection = null)
     {
         return $this->actingAs($user)->from(route('contracts.index', $this->workspace->slug))
-            ->post(route('contracts.store', $this->workspace->slug), ['name' => 'Hetzner server', 'category' => 'hosting', 'collection' => $collection?->uuid, ...$fields]);
+            ->post(route('contracts.store', $this->workspace->slug), ['kind' => 'contract', 'name' => 'Hetzner server', 'collection' => $collection?->uuid, ...$fields]);
     }
 
     protected function change(User $user, Contract $contract, array $fields)

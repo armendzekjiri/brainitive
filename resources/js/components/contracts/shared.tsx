@@ -1,12 +1,10 @@
-import {
-    FileText, Globe, IdCard, KeyRound, Landmark, type LucideIcon, Server, ShieldCheck, Smartphone, Sparkles, Tv, Zap,
-} from 'lucide-react';
+import { FileSignature, type LucideIcon, ShieldCheck } from 'lucide-react';
 import type { CollectionKind } from '@/components/documents/shared';
 import { tint } from '@/components/tone';
 import { cn } from '@/lib/utils';
-import type { ContractCategory, ContractCycle, ContractSummary } from '@/types';
+import type { ContractCycle, ContractKind, ContractReminderUnit, ContractReminders, ContractSummary } from '@/types';
 
-/* Contracts (v1.56.0): pieces the page, the dialog and (later) dashboard widgets share. This file is .tsx: Tailwind scans it. */
+/* Contracts & warranties (v1.56.0): pieces the page and the dialog share. This file is .tsx: Tailwind scans it. */
 
 export const CONTRACTS_COLOR = '#7C3AED';
 
@@ -19,31 +17,29 @@ export const CONTRACT_COLLECTIONS: CollectionKind = {
         role: 'contracts.collections.people.update',
         remove: 'contracts.collections.people.destroy',
     },
-    things: 'contracts',
+    things: 'contracts and warranties',
     example: 'IT & subscriptions',
 };
 
 /** Offered on an empty page: one click makes the collection. */
 export const COLLECTION_SUGGESTIONS = [
-    { name: 'IT & subscriptions', visibility: 'workspace', color: '#0E83DC', text: 'Domains, hosting and tools the whole workspace should see.' },
+    { name: 'IT & subscriptions', visibility: 'workspace', color: '#0E83DC', text: 'Domains, hosting, tools and devices the whole workspace should see.' },
     { name: 'Private', visibility: 'private', color: '#7C3AED', text: 'Only you and the people you invite.' },
 ] as const;
 
-/** Lucide icons the built-in categories name (ContractCategories::ALL in PHP). An unknown name gets the neutral one. */
-const CATEGORY_ICONS: Record<string, LucideIcon> = {
-    Globe, Server, Sparkles, Smartphone, ShieldCheck, Tv, Zap, IdCard, KeyRound, Landmark, FileText,
+/** The two kinds of entry: their icon and their words. */
+export const KINDS: Record<ContractKind, { Icon: LucideIcon; label: string; plural: string }> = {
+    contract: { Icon: FileSignature, label: 'Contract', plural: 'Contracts' },
+    warranty: { Icon: ShieldCheck, label: 'Warranty', plural: 'Warranties' },
 };
 
-export function categoryIcon(category: Pick<ContractCategory, 'icon'> | undefined): LucideIcon {
-    return (category && CATEGORY_ICONS[category.icon]) || FileText;
-}
-
-export function CategoryGlyph({ category, className }: { category: Pick<ContractCategory, 'icon' | 'color'> | undefined; className?: string }) {
-    const Icon = categoryIcon(category);
-    const color = category?.color ?? '#64748B';
+/** A row's icon: what kind of entry it is, in its collection's colour (the module's own without one). */
+export function KindGlyph({ kind, color, className }: { kind: ContractKind; color?: string | null; className?: string }) {
+    const { Icon, label } = KINDS[kind] ?? KINDS.contract;
+    const tone = color ?? CONTRACTS_COLOR;
     return (
-        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', className)} style={{ background: tint(color, 12), color }} aria-hidden="true">
-            <Icon className="size-[18px]" />
+        <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg', className)} style={{ background: tint(tone, 12), color: tone }} role="img" aria-label={label}>
+            <Icon className="size-[18px]" aria-hidden="true" />
         </span>
     );
 }
@@ -57,16 +53,6 @@ export const CONTRACT_CYCLES: { value: ContractCycle; label: string; per: string
     { value: 24, label: 'Every 2 years', per: '2 years' },
 ];
 
-/** Quick starts of the "New contract" dialog: they set the category and the billing cycle. */
-export const CONTRACT_PRESETS: { label: string; category: string; cycle: ContractCycle }[] = [
-    { label: 'Domain', category: 'domains', cycle: 12 },
-    { label: 'Hosting', category: 'hosting', cycle: 1 },
-    { label: 'AI subscription', category: 'software', cycle: 1 },
-    { label: 'Streaming', category: 'streaming', cycle: 1 },
-    { label: 'Insurance', category: 'insurance', cycle: 12 },
-    { label: 'Phone plan', category: 'telecom', cycle: 1 },
-];
-
 /** An amount in its own currency, written the way the reader's browser writes money. Never converted. */
 export function formatMoney(amount: number, currency: string): string {
     try {
@@ -77,9 +63,10 @@ export function formatMoney(amount: number, currency: string): string {
     }
 }
 
-/** "€12.90 / month", "€500.00 once"; null without an amount. */
-export function costLabel(contract: Pick<ContractSummary, 'amount' | 'currency' | 'cycle_months'>): string | null {
+/** "€12.90 / month", "€500.00 once"; a warranty: its price. null without an amount. */
+export function costLabel(contract: Pick<ContractSummary, 'kind' | 'amount' | 'currency' | 'cycle_months'>): string | null {
     if (contract.amount === null) return null;
+    if (contract.kind === 'warranty') return formatMoney(contract.amount, contract.currency);
     const cycle = CONTRACT_CYCLES.find((c) => c.value === contract.cycle_months);
     return `${formatMoney(contract.amount, contract.currency)} ${cycle ? `/ ${cycle.per}` : 'once'}`;
 }
@@ -102,15 +89,24 @@ export type ContractTone = 'urgent' | 'soon' | 'calm' | 'muted';
 
 const TONE_COLORS: Record<ContractTone, string> = { urgent: '#DC2626', soon: '#D97706', calm: '#4F9A2E', muted: '#64748B' };
 
-type Nextable = Pick<ContractSummary, 'status' | 'end_date' | 'auto_renews' | 'notice_days' | 'act_by' | 'days_to_end' | 'days_to_act'>;
+type Nextable = Pick<ContractSummary, 'kind' | 'status' | 'end_date' | 'auto_renews' | 'notice_days' | 'act_by' | 'days_to_end' | 'days_to_act'>;
 
 /**
- * What happens next with a contract, in a few words: "Cancel by 15 Dec", "Renews in 12 days", "Ends today",
- * "Cancelled, ends 31 Jan", "Ended 30 Jun". null for a running contract without an end date. The server derived
- * the days (ContractTerms); this only words them.
+ * What happens next, in a few words: "Cancel by 15 Dec", "Renews in 12 days", "Ends today", "Cancelled, ends
+ * 31 Jan", "Ended 30 Jun"; a warranty: "Warranty until 14 Mar 2028", "Warranty ends in 20 days", "Warranty
+ * expired". null for a running entry without an end date. The server derived the days (ContractTerms); this only
+ * words them.
  */
 export function nextStep(contract: Nextable, today: string): { label: string; tone: ContractTone } | null {
     const end = contract.end_date;
+    if (contract.kind === 'warranty') {
+        if (contract.status === 'ended') return { label: 'Warranty expired', tone: 'muted' };
+        if (end === null || contract.days_to_end === null) return null;
+        const days = contract.days_to_end;
+        // far away it is a fact ("until"), close by it is news ("ends in")
+        if (days > 60) return { label: `Warranty until ${shortDay(end, today)}`, tone: 'calm' };
+        return { label: `Warranty ends ${when(days, end, today)}`, tone: days <= 7 ? 'urgent' : 'soon' };
+    }
     if (contract.status === 'ended') return { label: end ? `Ended ${shortDay(end, today)}` : 'Ended', tone: 'muted' };
     if (contract.status === 'cancelled') return { label: end ? `Cancelled, ends ${shortDay(end, today)}` : 'Cancelled', tone: 'muted' };
     if (end === null || contract.days_to_end === null) return null;
@@ -138,6 +134,30 @@ export function NextStepChip({ contract, today, className }: { contract: Nextabl
             {next.label}
         </span>
     );
+}
+
+/** "3 months", "1 week": a reminder's lead time in words. */
+export function leadTime(amount: number, unit: ContractReminderUnit | null): string {
+    const word = (unit ?? 'days').replace(/s$/, '');
+    return `${amount} ${amount === 1 ? word : `${word}s`}`;
+}
+
+/** The reminder as it is set: "3 months before, then every 3 days, 5 in total". */
+export function reminderRule(contract: Pick<ContractSummary, 'reminder_amount' | 'reminder_unit' | 'reminder_repeat_days' | 'reminder_times'>): string | null {
+    if (contract.reminder_amount === null) return null;
+    const first = `${leadTime(contract.reminder_amount, contract.reminder_unit)} before`;
+    if (contract.reminder_repeat_days === null || contract.reminder_times <= 1) return `${first}, once`;
+    return `${first}, then every ${contract.reminder_repeat_days === 1 ? 'day' : `${contract.reminder_repeat_days} days`}, ${contract.reminder_times} in total`;
+}
+
+/** What this term's reminders are doing: "Reminder 2 of 5 sent, next on 12 Jan", "5 reminders, next on 28 Feb". */
+export function reminderState(reminders: ContractReminders, today: string): string {
+    if (reminders.stopped) return 'Stopped for this term';
+    if (reminders.total === 0) return 'None for this term';
+    const next = reminders.next_on === null ? null : reminders.next_on === today ? 'today' : `on ${shortDay(reminders.next_on, today)}`;
+    if (reminders.sent === 0) return next ? `${reminders.total === 1 ? 'One reminder' : `${reminders.total} reminders`}, next ${next}` : 'None left for this term';
+    const sent = reminders.total === 1 ? 'Reminder sent' : `Reminder ${reminders.sent} of ${reminders.total} sent`;
+    return next ? `${sent}, next ${next}` : `${sent}, none left`;
 }
 
 /**

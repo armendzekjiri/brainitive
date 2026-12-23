@@ -392,14 +392,14 @@ final class WidgetData
                 'title' => $contract['name'],
                 'subtitle' => $contract['provider'] ?? null,
                 'url' => $contract['show_url'] ?? route('contracts.index', $this->workspace->slug),
-                'meta' => ! empty($contract['auto_renews']) ? 'Renews' : 'Ends',
+                'meta' => ($contract['kind'] ?? null) === 'warranty' ? 'Warranty ends' : (! empty($contract['auto_renews']) ? 'Renews' : 'Ends'),
                 // the day to act: the last day to cancel, or the day it ends
                 'date' => $contract['act_by'] ?? $contract['end_date'] ?? null,
                 'tone' => is_numeric($days) && (int) $days <= 7 ? 'danger' : null,
             ];
         })->values()->all();
 
-        return ['kind' => 'list', 'items' => $items, 'total' => $upcoming->count(), 'empty' => 'No contract needs a decision soon.', 'more' => ['label' => 'Contracts', 'url' => route('contracts.index', $this->workspace->slug)]];
+        return ['kind' => 'list', 'items' => $items, 'total' => $upcoming->count(), 'empty' => 'No contract or warranty needs a decision soon.', 'more' => ['label' => 'Contracts', 'url' => route('contracts.index', $this->workspace->slug)]];
     }
 
     public function contractsCost(array $s): array
