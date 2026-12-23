@@ -220,11 +220,11 @@
                             }
                         }
                     },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "429": {
                         "$ref": "#/components/responses/RateLimited"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 },
                 "security": []
@@ -286,11 +286,11 @@
                             }
                         }
                     },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "429": {
                         "$ref": "#/components/responses/RateLimited"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 },
                 "security": []
@@ -325,11 +325,11 @@
                             }
                         }
                     },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "429": {
                         "$ref": "#/components/responses/RateLimited"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 },
                 "security": []
@@ -479,11 +479,11 @@
                             }
                         }
                     },
-                    "422": {
-                        "$ref": "#/components/responses/ValidationException"
-                    },
                     "429": {
                         "$ref": "#/components/responses/RateLimited"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     }
                 },
                 "security": []
@@ -2010,11 +2010,11 @@
                         "description": "\"<type>:<id>\", type one of project, board, page, item, plan",
                         "schema": {
                             "type": "array",
-                            "pattern": "^(project|board|page|item|plan):[1-9][0-9]{0,18}$",
                             "items": {
                                 "type": "string",
                                 "pattern": "^(project|board|page|item|plan):[1-9][0-9]{0,18}$"
-                            }
+                            },
+                            "maxItems": 12
                         }
                     }
                 ],
@@ -2185,7 +2185,8 @@
                             "items": {
                                 "type": "integer",
                                 "minimum": 1
-                            }
+                            },
+                            "maxItems": 50
                         }
                     },
                     {
@@ -2882,14 +2883,14 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -3409,12 +3410,6 @@
                         "in": "query",
                         "schema": {
                             "type": "array",
-                            "enum": [
-                                "board",
-                                "list",
-                                "external",
-                                "booking"
-                            ],
                             "items": {
                                 "type": "string",
                                 "enum": [
@@ -3585,14 +3580,14 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -3991,6 +3986,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -4002,9 +4000,6 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -4046,6 +4041,9 @@
                     "204": {
                         "description": "No content"
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
@@ -4054,9 +4052,6 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -4124,14 +4119,14 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -4239,14 +4234,14 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -4313,14 +4308,14 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -5135,14 +5130,14 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -5611,6 +5606,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -5625,9 +5623,6 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -7564,11 +7559,11 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    },
                     "429": {
                         "$ref": "#/components/responses/RateLimited"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -7680,6 +7675,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -7688,9 +7686,6 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -8957,6 +8952,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -8968,9 +8966,6 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -9307,6 +9302,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -9321,9 +9319,6 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -10439,7 +10434,7 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "`PageCollection`",
+                        "description": "Paginated set of `PageResource`",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -10447,10 +10442,17 @@
                                     "properties": {
                                         "data": {
                                             "$ref": "#/components/schemas/PageCollection"
+                                        },
+                                        "next_cursor": {
+                                            "type": [
+                                                "string",
+                                                "null"
+                                            ]
                                         }
                                     },
                                     "required": [
-                                        "data"
+                                        "data",
+                                        "next_cursor"
                                     ]
                                 }
                             }
@@ -10541,6 +10543,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -10555,9 +10560,6 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -10696,6 +10698,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -10707,9 +10712,6 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -11229,6 +11231,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -11240,9 +11245,6 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -11327,6 +11329,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -11338,9 +11343,6 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -11512,7 +11514,8 @@
                             "items": {
                                 "type": "string",
                                 "maxLength": 300
-                            }
+                            },
+                            "maxItems": 100
                         }
                     },
                     {
@@ -11523,7 +11526,8 @@
                             "items": {
                                 "type": "string",
                                 "maxLength": 2000
-                            }
+                            },
+                            "maxItems": 100
                         }
                     }
                 ],
@@ -11549,6 +11553,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -11557,9 +11564,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -11635,14 +11639,14 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -11733,6 +11737,9 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -11741,9 +11748,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -11834,6 +11838,9 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -11842,9 +11849,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -12029,6 +12033,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
                     },
@@ -12037,9 +12044,6 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -12191,6 +12195,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
@@ -12199,9 +12206,6 @@
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -12301,6 +12305,9 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -12309,9 +12316,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -12411,6 +12415,9 @@
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -12419,9 +12426,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -12750,6 +12754,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -12761,9 +12768,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -13031,6 +13035,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -13039,9 +13046,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -13531,6 +13535,9 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -13539,9 +13546,6 @@
                     },
                     "403": {
                         "$ref": "#/components/responses/AuthorizationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "x-brainitive-key-ability": {
@@ -14835,14 +14839,14 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -14895,14 +14899,14 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
@@ -14996,6 +15000,9 @@
                             }
                         }
                     },
+                    "429": {
+                        "$ref": "#/components/responses/RateLimited"
+                    },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
                     },
@@ -15004,9 +15011,6 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
-                    },
-                    "429": {
-                        "$ref": "#/components/responses/RateLimited"
                     }
                 },
                 "security": [
