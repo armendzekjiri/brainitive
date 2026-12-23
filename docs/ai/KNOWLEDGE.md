@@ -2900,6 +2900,15 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
   and `browser-extension` needs an override for `domutils` (wxt → linkedom → htmlparser2 asks for 3.x).
 - `excalidraw-build` changes mean rebuilding and committing `public/js/excalidraw-dist/`.
 
+### Since Laravel 12.7x `e()` is not plain escaping while an email renders (v1.56.1)
+- `e()` now goes through `EncodedHtmlString`, and the Markdown mail renderer installs its own encoder for the
+  time a mail is rendered: backslashes doubled, `[` `]` escaped, undone again on the rendered text. Text we turn
+  into entities ourselves (`BrandedMail::htmlText()`: `\` → `&#92;`, so an HTML block keeps it) was doubled first
+  and never undone: `C:\share` arrived as `C:\\share` in quoted comments and replies. `htmlText()` uses
+  `htmlspecialchars()` now. Inside mail views and helpers, do not use `e()` for text you post-process.
+- The same update changed what Scramble infers: `docs/api/openapi.json` was regenerated (`composer openapi`); 203
+  operations and 228 schemas before and after, nine refinements (a `maxItems`, a pagination description).
+
 ### The Docker image pins the redis extension (v1.56.1)
 - The v1.56.0 image did not build: `configure: error: Cannot find php_phpser_api.h`. `install-php-extensions redis`
   takes the newest phpredis from PECL (6.4.0 since December 2026), and the `install-php-extensions` inside our
