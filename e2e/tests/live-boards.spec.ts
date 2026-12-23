@@ -156,6 +156,8 @@ test.describe('live boards + plans', () => {
         await nameInput.press('Enter');
         const row = page.getByText(rowName, { exact: true });
         await expect(row).toBeVisible();
+        // the new row is saved before the bar is drawn, so `saved` below is the bar's own save
+        await expect(page.getByText(/^Saved /)).toBeVisible(LIVE);
         const grid = (await row.boundingBox())!;
         const addRow = (await page.getByRole('button', { name: /^Add row/ }).boundingBox())!;
         const gridRight = addRow.x + addRow.width;

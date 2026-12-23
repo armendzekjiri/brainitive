@@ -101,6 +101,15 @@ const WELCOME_FEATURES = [
 
 const CHANGELOG = [
     {
+        version: 'v1.55.1',
+        title: 'Plans no longer jump while they save',
+        tag: 'Fix',
+        date: '2026-12-22',
+        items: [
+            'Plans (Gantt): the chart no longer moves up and down by a row while a change is being saved, so a click or drag on a bar lands where you aimed.',
+        ],
+    },
+    {
         version: 'v1.55.0',
         title: 'A new look: calmer, clearer, and easier to read',
         tag: 'Feature',
