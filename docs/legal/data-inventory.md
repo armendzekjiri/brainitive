@@ -43,7 +43,46 @@ reachable by URL without login), snippets, bookmarks (server fetches page metada
 `Brainitive/1.0`), captures (no prune), plans, task lists, time entries, billing (clients: name,
 email, address, VAT ID, notes; billing settings incl. IBAN/BIC; frozen report snapshots), workload,
 search index (`search_entries`, Postgres FTS — no external search service).
+Documents (v1.56.0, paperless archive): uploaded / scanned files on the **private** disk (`documents/<workspace id>/`,
+served only after the view policy — no public URL), with title, sender, document date, tags, notes and the text read
+from the file (`documents.text`; read on our own server with pdftotext / tesseract — no external OCR service). Deleted
+at once with the document (no trash). Included in the personal data export (`documents.json`, `files/documents/`).
+Contracts & warranties (v1.56.0): what a member enters about contracts / subscriptions and warranties (`contracts` with
+`kind` contract | warranty, `contract_collections`): name / product, provider / shop, customer, serial or order number,
+amount and currency, billing cycle, dates, notice period, link, payment method (free text — a label such as "card
+ending 4242", no payment data is processed) and notes; optionally a link to one of the workspace's documents (the
+scan, the receipt). No files of their own. Private things of members can be among them (personal entries are visible
+to their creator only, not to workspace admins). Reminders (`contract_reminder`) go to the creator through the
+notification channels they chose, as often as they set, until they stop them; which reminder went out last is kept on
+the row. Deleted at once (no trash). Included in the personal data export (`contracts.json`, `contract_collections.json`).
 Soft-deleted rows are **never force-deleted** (open item: purge job / documented trash period).
+
+### 2a. Tools → one-time secret links — C, (b); recipient address (f) (v1.56.0, privacy policy 2.6)
+
+User level: no workspace, no project (`tool_secrets.user_id`). What is shared (a text ≤ 10 000 characters, optionally one
+file ≤ 25 MB, with the file's name and type) is **encrypted in the creator's browser** (AES-256-GCM, WebCrypto) before it
+is sent. The key is in the link's URL fragment and never reaches the server, so **the server cannot read a secret, a file
+or a file name**; format in `docs/ai/tasks/feat-tools.md`.
+
+| Data | Where | Retention / deletion |
+|---|---|---|
+| ciphertext of the text part | `tool_secrets.payload` | until the last allowed open, the expiry (1 h – 90 d, chosen by the creator), 5 wrong passphrases or "Delete now" — deleted in that same request |
+| ciphertext of the file | **private** disk `tool-secrets/<uuid>.bin` (server-made name, no public URL) | with the payload; `tools:prune-secrets` (every 5 min) also deletes files no row points to |
+| sha256 of the link id, of the access value and of the passphrase proof; salt; PBKDF2 rounds | `tool_secrets` | hashes of proof with the payload; the rest with the row |
+| recipient e-mail address (optional, "only for one address") — **a third person's data** | `tool_secrets.recipient_email`, `encrypted` cast (APP_KEY) | with the payload |
+| emailed 6-digit code | only its HMAC (keyed with APP_KEY), 10 min, 5 tries | replaced / cleared on use; the mail is sent at once, never queued (no code in `jobs`) |
+| rate-limit key per recipient address (≤ 10 code mails / hour) | cache store, key = HMAC of the address (never the address) | 1 hour |
+| label (plain, optional), expiry, allowed / used opens, "notify me", last opened, how it ended | `tool_secrets` | **30 days** after the secret ended (`tools.secrets.retention_days`), then the row is deleted |
+
+- Recipients: no account, no cookie beyond the session cookie of the page, **no IP / user agent stored**, never shown the
+  address a code goes to. The pages are `noindex`, `no-store`, `Referrer-Policy: no-referrer`; `/s` has no analytics.
+- Mail: the code mail goes to the stored address only (e-mail provider as in §5); "your link was opened" is an ordinary
+  member notification (category `tools`) with label and time, never content or anything about the opener.
+- Account deletion: rows cascade; `UserDeletion` deletes the files. Export: `secret_links.json` (label, settings, dates,
+  state, recipient address of links still open — never ciphertext or hashes).
+- Not logged: link ids, ciphertext, proofs, codes (`#[SensitiveParameter]`, database errors rethrown without their SQL).
+  **To verify on the running instance:** web-server access logs record the path `/s/<id>` (the id without the key opens
+  nothing and cannot spend an open; the key is never in a log).
 
 ## 3. Calendars and meetings — P/C (user's own data: C, (b))
 
@@ -130,7 +169,8 @@ consent** (follow-up to BRAI-156, `feat/analytics-consent`): the server renders 
 config object (`window.brainitiveAnalytics`) where analytics may run — brainitive.app/www
 (`App\Support\Legal\Analytics`), never on customer pages or secret-bearing paths (`/f`, `/support`,
 `/widget`, `/portal`, `/feedback`, `/client`, `/guest`, `/s`, `/r`, `/changelog`, `/share`, `/invite`,
-`/reset-password`, `/verify-email`, `/calendar/feed`, `/oauth`, `/offline`). The browser shows a small
+`/reset-password`, `/verify-email`, `/calendar/feed`, `/oauth`, `/offline`, and `/tools`, where one-time secrets are
+typed before they are encrypted). The browser shows a small
 notice ("Allow" / "No thanks", equal buttons, non-blocking) and loads the script only after "Allow";
 no answer or "No thanks" = no script, no request to the stats host. Global Privacy Control / Do Not
 Track = "no" without asking. The answer is kept in localStorage `brainitive:analytics-consent`
@@ -187,6 +227,7 @@ log settings, data retention.
   server host) + feed options, app tokens / OAuth clients (names, scopes, dates), own activity (2 years,
   ≤ 10 000, field names only), admin actions on the account (action + date), guest-portal identities
   (linked, or same address when the account is verified) with decisions / comments / ideas / votes /
-  follows, uploaded attachments (copied up to 500 MB, else listed) and the profile photo. Workspace
+  follows, uploaded attachments (copied up to 500 MB, else listed), the profile photo, and one-time secret links
+  (`secret_links.json`: label, settings, dates, state; never their encrypted content). Workspace
   content only from workspaces / projects the person can still open; trashed own content flagged.
   Never: secrets (hashes, tokens, credentials, keys, session ids), other people's records.

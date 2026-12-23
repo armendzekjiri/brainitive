@@ -70,7 +70,7 @@ class Project extends Model
                 $project->slug = Str::slug($project->name);
             }
             if (empty($project->key)) {
-                $project->key = strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $project->name), 0, 4));
+                $project->key = self::freeKey((int) $project->workspace_id, (string) $project->name);
             }
             if (empty($project->uuid)) {
                 $project->uuid = (string) Str::uuid();
@@ -291,6 +291,36 @@ class Project extends Model
     public function disabledItemTypeIds(): array
     {
         return array_values(array_map('intval', $this->settings['disabled_item_types'] ?? []));
+    }
+
+    /**
+     * A key for a project that was given none: the first four letters of its name — and, when another project of
+     * the workspace already has that key (two names that start alike), the same with a letter added: WEBS, WEBSA,
+     * WEBSB … Without this the second project failed on the unique index (v1.55.1; it showed as a test that
+     * failed at random, whenever two generated names started with the same four letters).
+     */
+    public static function freeKey(int $workspaceId, string $name): string
+    {
+        $base = strtoupper(substr((string) preg_replace('/[^A-Za-z]/', '', $name), 0, 4)) ?: 'PROJ';
+        // the unique index counts trashed projects too
+        $taken = self::withTrashed()->where('workspace_id', $workspaceId)->where('key', 'like', $base.'%')->pluck('key')->map(fn ($key) => strtoupper((string) $key))->flip();
+        if (! isset($taken[$base])) {
+            return $base;
+        }
+        foreach (range('A', 'Z') as $first) {
+            if (! isset($taken[$base.$first])) {
+                return $base.$first;
+            }
+        }
+        foreach (range('A', 'Z') as $first) {
+            foreach (range('A', 'Z') as $second) {
+                if (! isset($taken[$base.$first.$second])) {
+                    return $base.$first.$second;
+                }
+            }
+        }
+
+        return $base.strtoupper(Str::random(5));
     }
 
     /**

@@ -78,11 +78,12 @@ class SearchService
      *
      * @param  array<string, mixed>  $input
      */
-    public static function queryFrom(array $input, User $user, int $perPage = 20, bool $withCounts = true, bool $titlesOnly = false): SearchQuery
+    public static function queryFrom(array $input, User $user, int $perPage = 20, bool $withCounts = true, bool $titlesOnly = false, bool $web = false): SearchQuery
     {
+        // `$web`: the web app's own search. Every other caller (App API, MCP, extension) never gets SearchTypes::WEB_ONLY
         $parsed = QueryParser::parse(is_string($input['q'] ?? null) ? $input['q'] : '');
 
-        $group = is_string($input['type'] ?? null) && isset(SearchTypes::GROUPS[$input['type']]) ? $input['type'] : null;
+        $group = is_string($input['type'] ?? null) && isset(SearchTypes::GROUPS[$input['type']]) && ($web || in_array($input['type'], SearchTypes::externalGroups(), true)) ? $input['type'] : null;
         $projects = array_values(array_unique(array_filter(array_map('intval', (array) ($input['project'] ?? [])), fn (int $id) => $id > 0)));
         $workspaces = array_values(array_unique(array_filter(array_map('intval', (array) ($input['workspace'] ?? [])), fn (int $id) => $id > 0)));
         $status = in_array($input['status'] ?? null, SearchQuery::STATUSES, true) ? $input['status'] : null;
@@ -103,6 +104,7 @@ class SearchService
             terms: $parsed['terms'],
             keys: $parsed['keys'],
             types: $group ? SearchTypes::typesOf([$group]) : [],
+            withoutTypes: $web ? [] : SearchTypes::WEB_ONLY,
             projectIds: array_slice($projects, 0, 50),
             status: $status,
             assigneeId: $assignee,

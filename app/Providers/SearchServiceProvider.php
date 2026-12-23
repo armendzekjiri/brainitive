@@ -10,6 +10,8 @@ use App\Models\Bookmark;
 use App\Models\BookmarkItem;
 use App\Models\Capture;
 use App\Models\Comment;
+use App\Models\Contract;
+use App\Models\Document;
 use App\Models\Helpdesk;
 use App\Models\HelpdeskColumn;
 use App\Models\Item;
@@ -51,7 +53,7 @@ class SearchServiceProvider extends ServiceProvider
         Snippet::class, BookmarkItem::class, Capture::class, Attachment::class, TicketAttachment::class,
         Board::class, BoardColumn::class, Helpdesk::class, HelpdeskColumn::class, TaskList::class,
         SnippetCollection::class, Bookmark::class, Label::class, ItemField::class, ItemFieldOption::class,
-        ItemFieldValue::class, ActivityLog::class, TicketContact::class, User::class,
+        ItemFieldValue::class, ActivityLog::class, TicketContact::class, User::class, Document::class, Contract::class,
     ];
 
     public function register(): void

@@ -16,9 +16,16 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CaptureInboxController;
 use App\Http\Controllers\CommandPaletteController;
 use App\Http\Controllers\ContentReferenceController;
+use App\Http\Controllers\ContractCollectionController;
+use App\Http\Controllers\ContractController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DesktopDownloadController;
+use App\Http\Controllers\DocumentCollectionController;
+use App\Http\Controllers\DocumentController;
+use App\Http\Controllers\DocumentTagController;
 use App\Http\Controllers\FileController;
+use App\Http\Controllers\FilterController;
 use App\Http\Controllers\HelpdeskController;
 use App\Http\Controllers\HelpdeskForwardingController;
 use App\Http\Controllers\HelpdeskMailboxController;
@@ -214,16 +221,17 @@ require __DIR__.'/booking.php';
 // Native sign-in for the desktop / mobile apps (v1.49.0, BRAI-355): consent page + webview session
 require __DIR__.'/app-auth.php';
 
+// Tools (v1.56.0): user-level helpers under /tools, and the public side of one-time secret links (/s/1-…)
+require __DIR__.'/tools.php';
+
 // Workspace invitation (guest can view; auth user with matching email can accept)
 Route::get('/invite/{token}', [InvitationController::class, 'show'])->name('invitations.show');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('/invite/{token}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
 
-    // Dashboard redirects to workspaces
-    Route::get('/dashboard', function () {
-        return redirect()->route('workspaces.index');
-    })->name('dashboard');
+    // Where sign-in and the logo lead (v1.56.0): the dashboard of the workspace used last
+    Route::get('/dashboard', [DashboardController::class, 'home'])->name('dashboard');
 
     // Find anything (BRAI-55): the search page, and the command palette's JSON
     Route::get('/search', [SearchController::class, 'page'])->middleware('throttle:120,1,search')->name('search');
@@ -389,6 +397,50 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('snippets/{collection}/snippets', [SnippetController::class, 'storeSnippet'])->name('snippets.snippets.store');
         Route::put('snippets/{collection}/snippets/{snippet}', [SnippetController::class, 'updateSnippet'])->name('snippets.snippets.update');
         Route::delete('snippets/{collection}/snippets/{snippet}', [SnippetController::class, 'destroySnippet'])->name('snippets.snippets.destroy');
+
+        // Dashboard (v1.56.0): a person's page of widgets in this workspace; each widget loads its own data
+        Route::get('dashboard', [DashboardController::class, 'show'])->name('dashboard.show');
+        Route::put('dashboard', [DashboardController::class, 'update'])->middleware('throttle:120,1,dashboard.update')->name('dashboard.update');
+        Route::get('dashboard/widgets/{widget}', [DashboardController::class, 'data'])->middleware('throttle:600,1,dashboard.widgets.data')->name('dashboard.widgets.data');
+
+        // Filters (v1.56.0): search issues with the filter language, keep queries as saved filters
+        Route::get('filters', [FilterController::class, 'index'])->middleware('throttle:240,1,filters.index')->name('filters.index');
+        Route::post('filters', [FilterController::class, 'store'])->name('filters.store');
+        Route::put('filters/{filter}', [FilterController::class, 'update'])->name('filters.update');
+        Route::delete('filters/{filter}', [FilterController::class, 'destroy'])->name('filters.destroy');
+
+        // Documents (workspace level, v1.56.0): the paperless archive. Files are private: only documents.file serves them
+        Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');
+        Route::post('documents', [DocumentController::class, 'store'])->middleware('throttle:60,1,documents.store')->name('documents.store');
+        Route::post('documents/scan', [DocumentController::class, 'scan'])->middleware('throttle:60,1,documents.scan')->name('documents.scan');
+        Route::post('document-collections', [DocumentCollectionController::class, 'store'])->name('documents.collections.store');
+        Route::put('document-collections/{collection}', [DocumentCollectionController::class, 'update'])->name('documents.collections.update');
+        Route::delete('document-collections/{collection}', [DocumentCollectionController::class, 'destroy'])->name('documents.collections.destroy');
+        Route::post('document-collections/{collection}/people', [DocumentCollectionController::class, 'invite'])->name('documents.collections.people.store');
+        Route::put('document-collections/{collection}/people/{user}', [DocumentCollectionController::class, 'updatePerson'])->name('documents.collections.people.update');
+        Route::delete('document-collections/{collection}/people/{user}', [DocumentCollectionController::class, 'removePerson'])->name('documents.collections.people.destroy');
+        Route::put('document-tags/{tag}', [DocumentTagController::class, 'update'])->name('documents.tags.update');
+        Route::delete('document-tags/{tag}', [DocumentTagController::class, 'destroy'])->name('documents.tags.destroy');
+        Route::get('documents/{document}', [DocumentController::class, 'show'])->name('documents.show');
+        Route::put('documents/{document}', [DocumentController::class, 'update'])->name('documents.update');
+        Route::delete('documents/{document}', [DocumentController::class, 'destroy'])->name('documents.destroy');
+        Route::get('documents/{document}/file', [DocumentController::class, 'file'])->name('documents.file');
+        Route::post('documents/{document}/reread', [DocumentController::class, 'reread'])->middleware('throttle:30,1,documents.reread')->name('documents.reread');
+
+        // Contracts & warranties (workspace level, v1.56.0): what runs, when it renews or ends, and reminders before that
+        Route::get('contracts', [ContractController::class, 'index'])->name('contracts.index');
+        Route::post('contracts', [ContractController::class, 'store'])->middleware('throttle:60,1,contracts.store')->name('contracts.store');
+        Route::post('contract-collections', [ContractCollectionController::class, 'store'])->name('contracts.collections.store');
+        Route::put('contract-collections/{collection}', [ContractCollectionController::class, 'update'])->name('contracts.collections.update');
+        Route::delete('contract-collections/{collection}', [ContractCollectionController::class, 'destroy'])->name('contracts.collections.destroy');
+        Route::post('contract-collections/{collection}/people', [ContractCollectionController::class, 'invite'])->name('contracts.collections.people.store');
+        Route::put('contract-collections/{collection}/people/{user}', [ContractCollectionController::class, 'updatePerson'])->name('contracts.collections.people.update');
+        Route::delete('contract-collections/{collection}/people/{user}', [ContractCollectionController::class, 'removePerson'])->name('contracts.collections.people.destroy');
+        Route::get('contracts/{contract}', [ContractController::class, 'show'])->name('contracts.show');
+        Route::put('contracts/{contract}', [ContractController::class, 'update'])->name('contracts.update');
+        Route::delete('contracts/{contract}', [ContractController::class, 'destroy'])->name('contracts.destroy');
+        Route::post('contracts/{contract}/reminders/stop', [ContractController::class, 'stopReminders'])->name('contracts.reminders.stop');
+        Route::post('contracts/{contract}/reminders/resume', [ContractController::class, 'resumeReminders'])->name('contracts.reminders.resume');
 
         // Projects (nested under workspaces) - scoped to workspace
         Route::resource('projects', ProjectController::class)->scoped([

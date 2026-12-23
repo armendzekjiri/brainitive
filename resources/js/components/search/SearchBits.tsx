@@ -3,7 +3,7 @@
  * Used by the search page and the command palette.
  */
 import {
-    Bookmark as BookmarkIcon, CheckSquare, Code, FileText, GanttChart, LayoutGrid, LifeBuoy, Lightbulb, MessageSquare, Paperclip, PenTool,
+    Bookmark as BookmarkIcon, CheckSquare, Code, FileSignature, FileText, GanttChart, LayoutGrid, LifeBuoy, Lightbulb, MessageSquare, Paperclip, PenTool, ScanText,
 } from 'lucide-react';
 import { safeHtmlProp } from '@/lib/sanitize';
 import { cn } from '@/lib/utils';
@@ -21,6 +21,8 @@ const TYPE_ICONS: Record<SearchType, { Icon: typeof FileText; color: string }> =
     capture: { Icon: Lightbulb, color: '#f59e0b' },
     attachment: { Icon: Paperclip, color: '#64748b' },
     ticket_attachment: { Icon: Paperclip, color: '#64748b' },
+    document: { Icon: ScanText, color: '#0891B2' },
+    contract: { Icon: FileSignature, color: '#7C3AED' },
 };
 
 export function SearchTypeIcon({ result, className }: { result: Pick<SearchResult, 'type' | 'label'>; className?: string }) {

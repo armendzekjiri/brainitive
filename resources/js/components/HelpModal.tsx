@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { LayoutGrid, FileText, PencilRuler, BookMarked, BrainCircuit, X, History, Sparkles, GanttChart, ListChecks, CalendarDays, CalendarClock, Bot, Magnet, BookOpen, Terminal } from 'lucide-react';
+import { LayoutGrid, FileText, PencilRuler, BookMarked, BrainCircuit, X, History, Sparkles, GanttChart, ListChecks, CalendarDays, CalendarClock, Bot, Magnet, BookOpen, Terminal, ScanText, LayoutDashboard, FileSignature, KeyRound } from 'lucide-react';
 import { CLI_INSTALL_SH } from '@/lib/cli';
 import { DOCS_URL } from '@/lib/docs';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -97,9 +97,66 @@ const WELCOME_FEATURES = [
         where: `${CLI_INSTALL_SH} · then brainitive login`,
         isNew: true,
     },
+    {
+        icon: LayoutDashboard,
+        tone: 'bg-blue-500/10 text-blue-500',
+        title: 'Dashboard & filters',
+        description: 'Your own start page of widgets (your work, sprints, charts, inboxes), and a search over all issues with conditions or a query language. Saved filters feed the widgets.',
+        where: 'Sidebar → Dashboard · Filters',
+        isNew: true,
+    },
+    {
+        icon: FileSignature,
+        tone: 'bg-violet-500/10 text-violet-500',
+        title: 'Contracts & warranties',
+        description: 'Subscriptions, contracts and warranties with their end dates, and reminders you set yourself before something renews or runs out.',
+        where: 'Sidebar → Contracts',
+        isNew: true,
+    },
+    {
+        icon: KeyRound,
+        tone: 'bg-amber-500/10 text-amber-600',
+        title: 'Tools: one-time secrets',
+        description: 'Send a password through a link that destroys itself after it was opened. Encrypted in your browser; the server never sees it.',
+        where: 'Sidebar → Tools',
+        isNew: true,
+    },
+    {
+        icon: ScanText,
+        tone: 'bg-cyan-500/10 text-cyan-600',
+        title: 'Documents (paperless)',
+        description: 'Scan pages with your phone or upload PDFs, sort them into private or shared collections, tag them, and find them by what is written on them.',
+        where: 'Sidebar → Documents',
+        isNew: true,
+    },
 ];
 
 const CHANGELOG = [
+    {
+        version: 'v1.56.0',
+        title: 'Your dashboard, filters, documents, contracts and tools',
+        tag: 'Major Feature',
+        date: '2026-12-23',
+        items: [
+            'New: Dashboard. After signing in you land on your own dashboard instead of the list of workspaces. Click “Edit dashboard” to add widgets, drag them where you want them, and drag a widget’s edge to make it wider or narrower.',
+            'More than 20 widgets: issues assigned to you, what is due soon, your time this week, sprint progress and burndown, created vs. resolved, issues by status, workload, recent activity, upcoming releases, your inboxes, open tickets, new leads, contracts, quick links and notes. Chart widgets can be bars, columns or a doughnut.',
+            'New: Filters. Search the issues of every project you can open, with rows of conditions or with a query like “assignee = me() AND due <= 7d ORDER BY priority DESC”. Save a search for yourself or share it with the workspace, and show it on your dashboard as a list, a number or a chart.',
+            'New: Documents, a paperless archive for every workspace. Upload PDFs and pictures or scan pages with your phone, sort them into private or shared collections, tag them, and find them by what is written on them (text is read from PDFs and scans).',
+            'New: Contracts & warranties. Keep track of subscriptions, contracts and warranties: who the provider is, when it started, when it ends or renews and by when it must be cancelled. Choose when you want to be reminded and how often; stop the reminders with one click.',
+            'New: Tools, with the first tool: send a password or another secret through a link that destroys itself. It is encrypted in your browser, can have a passphrase, an expiry, a number of opens and one allowed email address, and can tell you when it was opened.',
+            'The workspaces list is still there: open the workspace switcher and choose “All Workspaces”.',
+            'Self-hosting: the Docker image now includes the programs that read text from documents (poppler-utils, tesseract with English and German). Other installs can add them; without them documents work but are not searched by their content.',
+        ],
+    },
+    {
+        version: 'v1.55.1',
+        title: 'Plans no longer jump while they save',
+        tag: 'Fix',
+        date: '2026-12-22',
+        items: [
+            'Plans (Gantt): the chart no longer moves up and down by a row while a change is being saved, so a click or drag on a bar lands where you aimed.',
+        ],
+    },
     {
         version: 'v1.55.0',
         title: 'A new look: calmer, clearer, and easier to read',

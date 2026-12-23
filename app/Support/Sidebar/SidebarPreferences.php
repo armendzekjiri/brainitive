@@ -31,7 +31,10 @@ use Illuminate\Support\Facades\DB;
 class SidebarPreferences
 {
     /** Top-level entries a user may hide. Home and Inbox are always shown. */
-    public const NAV = ['my_work', 'captures', 'timesheet', 'billing', 'insights', 'calendar', 'booking_pages', 'bookmarks', 'snippets'];
+    /** Entries only the web app has a screen for: the apps' navigation leaves them out (NavigationResource). */
+    public const NAV_WEB_ONLY = ['documents', 'contracts', 'dashboard', 'filters', 'tools'];
+
+    public const NAV = ['my_work', 'captures', 'timesheet', 'billing', 'insights', 'calendar', 'booking_pages', 'bookmarks', 'snippets', 'documents', 'contracts', 'dashboard', 'filters', 'tools'];
 
     /**
      * Project groups in the sidebar, in their sidebar order: first the project views Health,

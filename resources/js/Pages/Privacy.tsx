@@ -230,6 +230,14 @@ export default function Privacy({ legal }: { legal: LegalPageData }) {
                     out.
                 </p>
                 <p>
+                    <strong>One-time secret links</strong> (Tools): when you share a password, a note or a file this way, your browser encrypts it
+                    before it is sent. We store only the encrypted data and cannot read it, nor the file’s name: the key is part of the link you
+                    pass on and never reaches our server. With the link we keep the settings you chose, the optional label, and when it was
+                    opened. If you limit a link to one e-mail address, we store that address (encrypted) and use it only to send the recipient
+                    the code that opens the link. Recipients need no account; we store nothing about them beyond that. Legal basis: Art. 6 (1) (b)
+                    GDPR towards you; for the recipient’s address Art. 6 (1) (f) GDPR (delivering what was sent to them, to nobody else).
+                </p>
+                <p>
                     Legal basis: Art. 6 (1) (b) GDPR towards the account holder; for content that is our customers’ responsibility we act as their
                     processor (section {n('roles')}).
                 </p>
@@ -450,6 +458,7 @@ export default function Privacy({ legal }: { legal: LegalPageData }) {
                         ['Session (cookie and session record)', '2 hours of inactivity; “remember me” up to about 400 days or until you sign out'],
                         ['Password reset links', '60 minutes, then deleted daily'],
                         ['Guest sign-in links', '30 minutes; deleted one day after they expire'],
+                        ['One-time secret links (Tools)', 'The encrypted content and the recipient’s address: until the link is used up, expires (1 hour to 90 days, as you choose) or you delete it. A status line without content: 30 more days'],
                         ['Access tokens of AI connectors, the CLI and the extension', '30 days (renewal: 60 days); expired and revoked tokens are deleted'],
                         ['Notifications in your inbox', 'Archived ones after 90 days, all after 180 days'],
                         ['Push subscriptions', 'Until you switch push off; 30 days after the push service reports them invalid'],

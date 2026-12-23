@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\AdminAuditLog;
 use App\Support\Mail\EmailPreviews;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -56,6 +57,9 @@ class AdminEmailPreviewTest extends TestCase
 
     public function test_every_preview_renders_framed_by_the_app_only_and_saves_nothing(): void
     {
+        // two requests per email: more than the route's 120 a minute since there are over 60 emails. The limit is
+        // for a person clicking through them; this test is about what each one renders.
+        $this->withoutMiddleware(ThrottleRequests::class);
         $tables = ['users', 'tickets', 'ticket_contacts', 'items', 'workspaces', 'notifications', 'portal_identities'];
         $before = array_map(fn ($t) => DB::table($t)->count(), $tables);
 

@@ -8,7 +8,10 @@ use App\Models\InstanceAdmin;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Support\Boards\WorkflowRules;
+use App\Support\Contracts\Contracts;
+use App\Support\Documents\Documents;
 use App\Support\Entitlements\WorkspaceMembershipChanged;
+use App\Support\Tools\ToolSecrets;
 use App\Support\Webhooks\WebhookDispatcher;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Query\Builder;
@@ -84,7 +87,26 @@ class UserDeletion
             $appleToken = null; // encrypted with an older APP_KEY: can't be revoked, mustn't block the deletion
         }
 
+        // workspaces that go with the account (the database deletes their rows): their document files must go too
+        $owned = DB::table('workspaces')->where('owner_id', $user->id)->pluck('id');
+        // one-time secrets (Tools, v1.56.0): the rows go with the account by cascade, their encrypted files must go too
+        $secretFiles = ToolSecrets::filesOf([$user->id]);
+
         DB::transaction(function () use ($user) {
+            // documents (v1.56.0): their collections and inbox go to each workspace's owner, like the content below
+            Workspace::whereIn('id', DB::table('workspace_user')->where('user_id', $user->id)->select('workspace_id'))
+                ->get()->each(fn (Workspace $workspace) => Documents::handOver($workspace, (int) $user->id));
+            // contracts (v1.56.0): the same for their collections and personal contracts
+            Workspace::whereIn('id', DB::table('workspace_user')->where('user_id', $user->id)->select('workspace_id'))
+                ->get()->each(fn (Workspace $workspace) => Contracts::handOver($workspace, (int) $user->id));
+
+            // filters shared with a workspace (v1.56.0) are other people's too (their dashboards show them): they go
+            // to the workspace owner. Private ones are the person's own and go with the account.
+            DB::table('saved_filters')->where('user_id', $user->id)->where('visibility', 'workspace')
+                ->join('workspaces', 'workspaces.id', '=', 'saved_filters.workspace_id')->where('workspaces.owner_id', '!=', $user->id)
+                ->get(['saved_filters.id', 'workspaces.owner_id'])
+                ->each(fn ($row) => DB::table('saved_filters')->where('id', $row->id)->update(['user_id' => $row->owner_id]));
+
             foreach (static::ownedContent($user) as $table => $query) {
                 $query->get(['t.id', 'w.owner_id'])
                     ->groupBy('owner_id')
@@ -106,6 +128,9 @@ class UserDeletion
             // rules whose only part was this person stay restricted (locked: nobody may move cards in); others emptied → gone
             WorkflowRules::pruneEmpty();
         });
+
+        Documents::forgetWorkspaces($owned);
+        ToolSecrets::forgetFiles($secretFiles);
 
         Workspace::whereIn('id', $leaves)->get()->each(fn (Workspace $workspace) => WorkspaceMembershipChanged::dispatch($workspace));
 

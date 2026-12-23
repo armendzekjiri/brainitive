@@ -1509,11 +1509,18 @@ function AppSidebar({
         <>
             <Sidebar className="border-r border-sidebar-border overflow-hidden min-w-0 flex flex-col">
                 <SidebarHeader className="p-3 pb-2">
-                    <Link href={route('workspaces.index')} className="flex items-center gap-2.5 px-1 py-1 rounded-md hover:bg-sidebar-accent transition-colors">
+                    <Link href={route('dashboard')} className="flex items-center gap-2.5 px-1 py-1 rounded-md hover:bg-sidebar-accent transition-colors">
                         <ApplicationLogo className="h-8 w-auto object-contain shrink-0" alt="Brainitive" />
                     </Link>
                 </SidebarHeader>
 
+                {/*
+                  * Everything between the logo and the account. On a tall window the main list stands still and
+                  * the project's content scrolls below it. On a short one (a small laptop: the main list alone is
+                  * 17 rows since v1.56.0) the project's part keeps a usable height and this whole middle scrolls,
+                  * so nothing is squeezed out of reach.
+                  */}
+                <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
                 {/* Main Navigation: entries come from useSidebarNavItems (BRAI-106); hidden ones stay in ⌘K */}
                 <nav aria-label="Main" className="px-3 pb-2 flex-shrink-0">
                     <SidebarMenu className="gap-px">
@@ -1537,7 +1544,7 @@ function AppSidebar({
                     </SidebarMenu>
                 </nav>
 
-                <Separator className="mx-3 w-auto bg-sidebar-border" />
+                <Separator className="mx-3 w-auto shrink-0 bg-sidebar-border" />
 
                 {/* Project Switcher */}
                 {currentWorkspace && projects.length > 0 ? (
@@ -1566,7 +1573,7 @@ function AppSidebar({
                 ) : null}
 
                 {/* Selected Project Content - Scrollable */}
-                <SidebarContent className="px-3">
+                <SidebarContent className={cn('px-3', activeProject && currentWorkspace && 'min-h-[15rem]')}>
                     {activeProject && currentWorkspace && (
                         <SidebarGroup className="p-0 py-2">
                             <SidebarGroupContent>
@@ -1580,6 +1587,7 @@ function AppSidebar({
                         </SidebarGroup>
                     )}
                 </SidebarContent>
+                </div>
 
                 <SidebarFooter className="p-3 pt-0">
                     <StarPrompt />

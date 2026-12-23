@@ -9,6 +9,10 @@ use App\Models\BookingPage;
 use App\Models\Bookmark;
 use App\Models\Capture;
 use App\Models\ClientPortal;
+use App\Models\Contract;
+use App\Models\ContractCollection;
+use App\Models\Document;
+use App\Models\DocumentCollection;
 use App\Models\InstanceSettings;
 use App\Models\Item;
 use App\Models\LeadForm;
@@ -19,7 +23,9 @@ use App\Models\Project;
 use App\Models\ProjectHealthReport;
 use App\Models\ProjectTemplate;
 use App\Models\Release;
+use App\Models\SavedFilter;
 use App\Models\SnippetCollection;
+use App\Models\ToolSecret;
 use App\Models\User;
 use App\Models\WorkloadAllocation;
 use App\Models\Workspace;
@@ -31,6 +37,10 @@ use App\Policies\BookingPagePolicy;
 use App\Policies\BookmarkPolicy;
 use App\Policies\CapturePolicy;
 use App\Policies\ClientPortalPolicy;
+use App\Policies\ContractCollectionPolicy;
+use App\Policies\ContractPolicy;
+use App\Policies\DocumentCollectionPolicy;
+use App\Policies\DocumentPolicy;
 use App\Policies\ItemPolicy;
 use App\Policies\LeadFormPolicy;
 use App\Policies\MeetingPolicy;
@@ -40,7 +50,9 @@ use App\Policies\ProjectHealthReportPolicy;
 use App\Policies\ProjectPolicy;
 use App\Policies\ProjectTemplatePolicy;
 use App\Policies\ReleasePolicy;
+use App\Policies\SavedFilterPolicy;
 use App\Policies\SnippetPolicy;
+use App\Policies\ToolSecretPolicy;
 use App\Policies\WorkloadPolicy;
 use App\Policies\WorkspacePolicy;
 use App\Support\Admin\InstanceMailConfig;
@@ -189,6 +201,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ClientPortal::class, ClientPortalPolicy::class); // client portal, team side (v1.42.0, BRAI-73)
         Gate::policy(Meeting::class, MeetingPolicy::class); // online meetings (v1.42.0, BRAI-147)
         Gate::policy(BookingPage::class, BookingPagePolicy::class); // booking pages (v1.45.0, BRAI-158)
+        Gate::policy(DocumentCollection::class, DocumentCollectionPolicy::class); // documents (v1.56.0)
+        Gate::policy(Document::class, DocumentPolicy::class);
+        Gate::policy(SavedFilter::class, SavedFilterPolicy::class); // filters (v1.56.0)
+        Gate::policy(ContractCollection::class, ContractCollectionPolicy::class); // contracts (v1.56.0)
+        Gate::policy(Contract::class, ContractPolicy::class);
+        Gate::policy(ToolSecret::class, ToolSecretPolicy::class); // Tools → one-time secret (v1.56.0)
         // client billing (v1.38.0): workspace admins only
         Gate::define('manageBilling', [BillingPolicy::class, 'manageBilling']);
 

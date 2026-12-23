@@ -7,7 +7,7 @@ order: 70
 # Search and smart links
 
 Brainitive searches everything you can open: issues, docs, comments, helpdesk tickets, list tasks, plans, snippets,
-bookmarks, your own captures and the names of attached files. Smart links then let you point to that work from any doc
+bookmarks, your own captures, the names of attached files, [documents](./documents) with the text read from them and [contracts and warranties](./contracts). Smart links then let you point to that work from any doc
 or issue.
 
 ## Quick search with ⌘K

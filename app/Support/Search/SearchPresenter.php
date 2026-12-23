@@ -23,6 +23,8 @@ final class SearchPresenter
         SearchTypes::SNIPPET => 'Snippet',
         SearchTypes::BOOKMARK => 'Bookmark',
         SearchTypes::CAPTURE => 'Capture',
+        SearchTypes::DOCUMENT => 'Document',
+        SearchTypes::CONTRACT => 'Contract',
         SearchTypes::ATTACHMENT => 'File',
         SearchTypes::TICKET_ATTACHMENT => 'File',
     ];
@@ -65,6 +67,10 @@ final class SearchPresenter
             ->whereIn('snippets.id', $in)->get(['snippets.id', 'c.slug as collection_slug', 'c.name as collection_name', 'w.slug as workspace_slug', 'w.name as workspace_name']));
         $bookmarks = self::rows($of(SearchTypes::BOOKMARK), fn ($in) => DB::table('bookmark_items')->join('bookmarks as b', 'b.id', '=', 'bookmark_items.bookmark_id')->join('workspaces as w', 'w.id', '=', 'b.workspace_id')
             ->whereIn('bookmark_items.id', $in)->get(['bookmark_items.id', 'bookmark_items.url', 'b.slug as bookmark_slug', 'b.name as bookmark_name', 'w.slug as workspace_slug', 'w.name as workspace_name']));
+        $documents = self::rows($of(SearchTypes::DOCUMENT), fn ($in) => DB::table('documents as d')->join('workspaces as w', 'w.id', '=', 'd.workspace_id')->leftJoin('document_collections as c', 'c.id', '=', 'd.collection_id')
+            ->whereIn('d.id', $in)->get(['d.id', 'd.uuid', 'c.name as collection_name', 'w.slug as workspace_slug', 'w.name as workspace_name']));
+        $contracts = self::rows($of(SearchTypes::CONTRACT), fn ($in) => DB::table('contracts as k')->join('workspaces as w', 'w.id', '=', 'k.workspace_id')->leftJoin('contract_collections as c', 'c.id', '=', 'k.collection_id')
+            ->whereIn('k.id', $in)->get(['k.id', 'k.uuid', 'c.name as collection_name', 'w.slug as workspace_slug', 'w.name as workspace_name']));
         $captures = self::rows($of(SearchTypes::CAPTURE), fn ($in) => DB::table('captures')->whereIn('id', $in)->get(['id', 'archived_at', 'processed_at']));
         // comments and files are shown through their issue / ticket: make sure they still exist
         // themselves (the database may have deleted them with their author, without any hook)
@@ -110,6 +116,14 @@ final class SearchPresenter
                     route('captures.index', ['state' => self::captureState($captures[$id])]).'#capture-'.$id,
                     'Your captures (private)', null, null,
                 ] : [null, null, null, null],
+                SearchTypes::DOCUMENT => isset($documents[$id]) ? [
+                    route('documents.show', [$documents[$id]->workspace_slug, $documents[$id]->uuid]),
+                    $documents[$id]->workspace_name.' · '.($documents[$id]->collection_name ?? 'Your inbox (private)'), null, null,
+                ] : [null, null, null, null],
+                SearchTypes::CONTRACT => isset($contracts[$id]) ? [
+                    route('contracts.show', [$contracts[$id]->workspace_slug, $contracts[$id]->uuid]),
+                    $contracts[$id]->workspace_name.' · '.($contracts[$id]->collection_name ?? 'Personal (private)'), null, null,
+                ] : [null, null, null, null],
                 default => [null, null, null, null],
             };
             if ($url === null) {
@@ -139,7 +153,7 @@ final class SearchPresenter
                 'external_url' => $external,
                 'context' => $context,
                 'project' => $project ? ['id' => (int) $project->id, 'name' => $project->name] : null,
-                'workspace' => $project->workspace_name ?? ($type === SearchTypes::SNIPPET ? $snippets[$id]->workspace_name : ($type === SearchTypes::BOOKMARK ? $bookmarks[$id]->workspace_name : null)),
+                'workspace' => $project->workspace_name ?? ($type === SearchTypes::SNIPPET ? $snippets[$id]->workspace_name : ($type === SearchTypes::BOOKMARK ? $bookmarks[$id]->workspace_name : ($type === SearchTypes::DOCUMENT ? $documents[$id]->workspace_name : ($type === SearchTypes::CONTRACT ? $contracts[$id]->workspace_name : null)))),
                 'status' => $hit['status'],
                 'is_draft' => $hit['is_draft'],
                 'updated_at' => $hit['updated_at'] ? CarbonImmutable::parse($hit['updated_at'])->toIso8601String() : null,

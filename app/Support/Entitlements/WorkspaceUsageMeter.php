@@ -56,6 +56,7 @@ final class WorkspaceUsageMeter
         ['attachments', ['item_id' => 'items'], 'project_id'],
         ['ticket_attachments', ['ticket_id' => 'tickets', 'helpdesk_id' => 'helpdesks'], 'project_id'],
         ['editor_uploads', [], 'workspace_id'],
+        ['documents', [], 'workspace_id'], // the paperless archive (v1.56.0), on the private disk
     ];
 
     public function measure(Workspace $workspace): WorkspaceUsage

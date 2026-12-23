@@ -43,6 +43,7 @@ COPY --from=realtime /usr/local/bin/node /usr/local/bin/node
 
 RUN install-php-extensions pdo_mysql pdo_pgsql redis gmp bcmath intl zip gd exif pcntl \
     && apt-get update && apt-get install -y --no-install-recommends libcap2-bin \
+        poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu \
     && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
     && rm -rf /var/lib/apt/lists/*
 

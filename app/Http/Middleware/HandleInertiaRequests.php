@@ -22,7 +22,7 @@ use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
-    private const LAST_WORKSPACE_SLUG_SESSION_KEY = 'last_sidebar_workspace_slug';
+    public const LAST_WORKSPACE_SLUG_SESSION_KEY = 'last_sidebar_workspace_slug';
 
     private const LAST_PROJECT_ID_SESSION_KEY = 'last_sidebar_project_id';
 

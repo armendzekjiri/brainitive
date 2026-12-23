@@ -4,6 +4,7 @@ namespace Tests\Feature\Notifications;
 
 use App\Models\ClientPortal;
 use App\Models\Comment;
+use App\Models\Contract;
 use App\Models\FeedbackPortal;
 use App\Models\Helpdesk;
 use App\Models\LeadForm;
@@ -20,6 +21,7 @@ use App\Notifications\CatalogNotification;
 use App\Notifications\Channels\MobilePushChannel;
 use App\Notifications\ClientCommentedNotification;
 use App\Notifications\ClientDecisionNotification;
+use App\Notifications\ContractReminderNotification;
 use App\Notifications\FeedbackSubmittedNotification;
 use App\Notifications\GithubSyncFailedNotification;
 use App\Notifications\InvitationAcceptedNotification;
@@ -36,6 +38,7 @@ use App\Notifications\TaskAssignedNotification;
 use App\Notifications\TicketSlaBreachedNotification;
 use App\Notifications\TicketSlaWarningNotification;
 use App\Notifications\TicketStatusChangedNotification;
+use App\Notifications\ToolSecretOpenedNotification;
 use App\Notifications\WebhookDisabledNotification;
 use App\Notifications\WorkspaceRoleChangedNotification;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -113,6 +116,8 @@ class CatalogNotificationContractTest extends TestCase
             new ReviewRequestedNotification($review, $this->editor), // BRAI-80
             new ReviewDecidedNotification($review, 'changes_requested', 'Shorter please', $this->viewer),
             new ReviewCommentedNotification($review, $pageComment, $this->viewer),
+            new ContractReminderNotification(Contract::factory()->create(['workspace_id' => $this->workspace->id, 'created_by' => $this->editor->id, 'name' => 'Hosting [x](y)']), $this->workspace, '“Hosting [x](y)” renews on 14 Jan 2027.', 'Hetzner · 12.00 EUR monthly', 2, 5), // contracts (v1.56.0)
+            new ToolSecretOpenedNotification('Database password [x](y)', now()->subDay()->toIso8601String(), 1, 2, now()->toIso8601String()), // Tools (v1.56.0)
         ];
     }
 

@@ -2,10 +2,12 @@
 
 namespace App\Support\Privacy;
 
+use App\Models\Document;
 use App\Models\Item;
 use App\Models\Page;
 use App\Models\User;
 use App\Notifications\NotificationCatalog;
+use App\Support\Tools\ToolSecrets;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -116,6 +118,9 @@ final class PersonalDataArchive
         $this->adminAudit();
         $this->guestPortals();
         $this->uploads();
+        $this->documents();
+        $this->contracts();
+        $this->secretLinks();
 
         $this->zip->addFromString('README.txt', self::readme());
         $this->json('manifest.json', [
@@ -868,6 +873,139 @@ final class PersonalDataArchive
         ], count: count($entries));
     }
 
+    /**
+     * Documents the person uploaded or scanned (v1.56.0), and the collections they created. Rows are streamed and
+     * files are added from the disk (never as strings): a few hundred megabytes of scans must not sit in memory.
+     */
+    private function documents(): void
+    {
+        $uid = $this->user->id;
+        $collections = DB::table('document_collections as c')->join('workspaces as w', 'w.id', '=', 'c.workspace_id')
+            ->where('c.created_by', $uid)->whereIn('c.workspace_id', $this->workspaceIds)->orderBy('c.id')
+            ->get(['c.name', 'c.description', 'c.visibility', 'c.created_at', 'c.updated_at', 'w.name as workspace'])
+            ->map(fn ($r) => [
+                'name' => $r->name,
+                'workspace' => $r->workspace,
+                'description' => $r->description,
+                'visibility' => $r->visibility,
+                'created_at' => self::ts($r->created_at),
+                'updated_at' => self::ts($r->updated_at),
+            ])->all();
+        $this->json('document_collections.json', $collections);
+
+        $mine = fn () => DB::table('documents as d')->where('d.created_by', $uid)->whereIn('d.workspace_id', $this->workspaceIds);
+        $copy = (int) $mine()->sum('d.size') <= self::MAX_UPLOAD_BYTES;
+        $tags = DB::table('document_document_tag as dt')->join('document_tags as t', 't.id', '=', 'dt.document_tag_id')
+            ->whereIn('dt.document_id', $mine()->select('d.id'))->get(['dt.document_id', 't.name'])->groupBy('document_id');
+        $disk = Storage::disk(Document::DISK);
+
+        $rows = $mine()
+            ->join('workspaces as w', 'w.id', '=', 'd.workspace_id')
+            ->leftJoin('document_collections as c', 'c.id', '=', 'd.collection_id')
+            ->select(['d.id', 'd.title', 'd.original_filename', 'd.path', 'd.mime_type', 'd.size', 'd.document_date', 'd.sender', 'd.notes', 'd.text', 'd.created_at', 'c.name as collection', 'w.name as workspace']);
+
+        $this->jsonRows('documents.json', $rows->lazyById(50, 'd.id', 'id'), function ($r) use ($disk, $copy, $tags) {
+            $file = null;
+            $path = (string) $r->path;
+            if ($copy && $path !== '' && $disk->exists($path)) {
+                $file = 'files/documents/'.$r->id.'-'.self::safeName((string) $r->original_filename, $path);
+                $this->zip->addFile($disk->path($path), $file);
+            }
+
+            return [
+                'title' => $r->title,
+                'workspace' => $r->workspace,
+                'collection' => $r->collection, // null: your inbox
+                'sender' => $r->sender,
+                'document_date' => $r->document_date,
+                'tags' => ($tags[$r->id] ?? collect())->pluck('name')->all(),
+                'notes' => $r->notes,
+                'text' => $r->text,
+                'type' => $r->mime_type,
+                'size_bytes' => (int) $r->size,
+                'uploaded_at' => self::ts($r->created_at),
+                'file' => $file, // null: not copied (see README)
+            ];
+        });
+    }
+
+    /**
+     * Contracts, subscriptions and warranties the person added (v1.56.0), and the collections they created for them.
+     * The linked scan is named by its title only when it is one of their own documents (it is in documents.json then).
+     */
+    private function contracts(): void
+    {
+        $uid = $this->user->id;
+        $collections = DB::table('contract_collections as c')->join('workspaces as w', 'w.id', '=', 'c.workspace_id')
+            ->where('c.created_by', $uid)->whereIn('c.workspace_id', $this->workspaceIds)->orderBy('c.id')
+            ->get(['c.name', 'c.description', 'c.visibility', 'c.created_at', 'c.updated_at', 'w.name as workspace'])
+            ->map(fn ($r) => [
+                'name' => $r->name,
+                'workspace' => $r->workspace,
+                'description' => $r->description,
+                'visibility' => $r->visibility,
+                'created_at' => self::ts($r->created_at),
+                'updated_at' => self::ts($r->updated_at),
+            ])->all();
+        $this->json('contract_collections.json', $collections);
+
+        $rows = DB::table('contracts as k')->where('k.created_by', $uid)->whereIn('k.workspace_id', $this->workspaceIds)
+            ->join('workspaces as w', 'w.id', '=', 'k.workspace_id')
+            ->leftJoin('contract_collections as c', 'c.id', '=', 'k.collection_id')
+            ->leftJoin('documents as d', fn ($join) => $join->on('d.id', '=', 'k.document_id')->where('d.created_by', $uid))
+            ->select([
+                'k.id', 'k.kind', 'k.name', 'k.provider', 'k.reference', 'k.amount', 'k.currency', 'k.cycle_months', 'k.start_date', 'k.end_date',
+                'k.auto_renews', 'k.notice_days', 'k.cancelled_at', 'k.url', 'k.payment_method', 'k.notes', 'k.created_at', 'k.updated_at',
+                'k.reminder_amount', 'k.reminder_unit', 'k.reminder_repeat_days', 'k.reminder_times', 'k.reminders_stopped_for',
+                'c.name as collection', 'w.name as workspace', 'd.title as document',
+            ]);
+
+        $this->jsonRows('contracts.json', $rows->lazyById(200, 'k.id', 'id'), fn ($r) => [
+            'kind' => $r->kind, // contract | warranty
+            'name' => $r->name,
+            'workspace' => $r->workspace,
+            'collection' => $r->collection, // null: personal
+            'provider' => $r->provider, // a warranty: where it was bought
+            'reference' => $r->reference,
+            'amount' => $r->amount === null ? null : (float) $r->amount,
+            'currency' => $r->currency,
+            'paid_every_months' => $r->cycle_months === null ? null : (int) $r->cycle_months, // null: paid once
+            'start_date' => $r->start_date,
+            'end_date' => $r->end_date,
+            'auto_renews' => (bool) $r->auto_renews,
+            'notice_days' => $r->notice_days === null ? null : (int) $r->notice_days,
+            // null: no reminder. Else the first one so long before the day to act, then every N days, so many in total
+            'reminder' => $r->reminder_amount === null ? null : [
+                'first' => (int) $r->reminder_amount.' '.$r->reminder_unit.' before',
+                'every_days' => $r->reminder_repeat_days === null ? null : (int) $r->reminder_repeat_days,
+                'times' => (int) $r->reminder_times,
+                'stopped_for_term_ending' => $r->reminders_stopped_for,
+            ],
+            'cancelled_at' => $r->cancelled_at,
+            'url' => $r->url,
+            'payment_method' => $r->payment_method,
+            'notes' => $r->notes,
+            'document' => $r->document,
+            'created_at' => self::ts($r->created_at),
+            'updated_at' => self::ts($r->updated_at),
+        ]);
+    }
+
+    /**
+     * One-time secret links (Tools, v1.56.0): what the person set and what happened to each link. The content is
+     * not here: it is stored encrypted, and only the link — which the server never has — can decrypt it.
+     */
+    private function secretLinks(): void
+    {
+        $rows = array_map(function (array $row) {
+            unset($row['uuid'], $row['can_delete']);
+
+            return $row;
+        }, ToolSecrets::listFor($this->user, null));
+
+        $this->json('secret_links.json', $rows);
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────
 
     /** @param bool|int $count true = count($data), false = don't count, int = this number */
@@ -1047,6 +1185,16 @@ final class PersonalDataArchive
                                ideas, votes, follows.
         uploads.json           Files you attached to issues; copies are in files/attachments/ (when they add up
                                to 500 MB or less).
+        document_collections.json  Document collections you created.
+        documents.json         Documents you uploaded or scanned: title, sender, date, tags, notes and the text
+                               read from them; copies are in files/documents/ (when they add up to 500 MB or
+                               less; otherwise "file" is empty: download them from Documents or ask us).
+        contract_collections.json  Collections of contracts and warranties you created.
+        contracts.json         Contracts, subscriptions and warranties you added: provider or shop, cost, dates,
+                               notice period, reminder, link, payment method and notes.
+        secret_links.json      One-time secret links you created (Tools): label, settings, dates and state. Their
+                               content is not included: it is stored encrypted and can only be read with the
+                               link, which Brainitive does not have.
         files/                 Your profile photo and your uploaded files.
 
         Not included

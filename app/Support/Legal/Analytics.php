@@ -21,6 +21,7 @@ class Analytics
         '/f', '/book', '/support', '/widget', '/portal', '/feedback', '/client', '/guest',
         '/s', '/r', '/changelog', '/share', '/embed-test',
         '/invite', '/reset-password', '/verify-email', '/calendar/feed', '/oauth', '/offline',
+        '/tools', // one-time secrets are typed and encrypted there: no script but our own (their links are under /s)
     ];
 
     public static function enabledFor(Request $request): bool
