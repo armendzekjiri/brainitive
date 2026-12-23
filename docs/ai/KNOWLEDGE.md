@@ -2874,6 +2874,32 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 
 
 
+### A service worker and an HTTP login do not mix (v1.56.1)
+- A browser shows its login dialog (basic auth) only for page loads it makes itself. A page load that a service
+  worker answers with `fetch(event.request)` gets no dialog: without a saved login the request fails, and
+  `public/sw.js` said "You're offline" — on dev (basic auth in nginx) after every browser restart, with no way to
+  log in except clearing the site's data.
+- Now the worker asks again without credentials when a page load fails; a 401 with a `Basic` / `Digest` /
+  `Negotiate` / `NTLM` challenge makes it step aside (`httpLogin`): it answers that one load with a page that reloads
+  itself and leaves page loads alone until it is restarted. The app's own 401 (`Bearer`, or no challenge) is not that.
+- A browser that already runs the **old** worker cannot fetch the new `sw.js` without a login either: clear the
+  site's data once (DevTools → Application → Clear site data), or use a private window.
+- Tests: `tests/js/service-worker.test.mjs` runs `sw.js` in a fake worker scope (`node --test tests/js/*.test.mjs`,
+  part of the Frontend job since this release — the secret links' crypto tests were never run in CI before).
+  Playwright cannot show the dialog: it answers or cancels HTTP logins itself.
+
+### Security updates come in through a release branch, not through Dependabot's pull requests (v1.56.1)
+- Dependabot opens its pull requests against `main`; merging one deploys to production without the dev stage, 18 of
+  them 18 times. Apply them on the release branch instead (`composer update`, `npm audit fix` in `.`,
+  `excalidraw-build`, `browser-extension`, `realtime`, `docs-site`); Dependabot closes its pull requests when `main`
+  has the versions.
+- `composer update` refuses to resolve while a required package has an advisory (Composer 2.9 blocks insecure
+  versions): `laravel/mcp ^0.7` blocked everything. `COMPOSER_NO_SECURITY_BLOCKING=1` for the run that updates the
+  rest; then the package itself (0.7 → 1.4 needed no code change; the MCP tests pass).
+- `npm audit fix` cannot raise an exact pin or an override: `realtime` pins `ws`, `docs-site` overrides `vite`,
+  and `browser-extension` needs an override for `domutils` (wxt → linkedom → htmlparser2 asks for 3.x).
+- `excalidraw-build` changes mean rebuilding and committing `public/js/excalidraw-dist/`.
+
 ### The Docker image pins the redis extension (v1.56.1)
 - The v1.56.0 image did not build: `configure: error: Cannot find php_phpser_api.h`. `install-php-extensions redis`
   takes the newest phpredis from PECL (6.4.0 since December 2026), and the `install-php-extensions` inside our
