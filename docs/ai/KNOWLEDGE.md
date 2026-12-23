@@ -2874,6 +2874,14 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 
 
 
+### The sidebar's middle scrolls as one on short windows (v1.56.0)
+- The main list grew to 17 rows (Dashboard, Filters, Documents, Contracts, Tools). It does not shrink, so on a
+  720px-high window the project's part (boards, "Add content") had no height left — four backlinks e2e journeys
+  could not click "Add content" (the e2e viewport is 1280×720). `AppLayout`: the main list, the project switcher and
+  the project's content sit in one `overflow-y-auto` column, and the project's content keeps `min-h-[15rem]`. Tall
+  windows behave as before (the list stands still, the project's content scrolls below it). Adding a main entry:
+  look at the sidebar at 720px height.
+
 ### Contracts & warranties (v1.56.0, feat/contracts + feat/contracts-warranties)
 - **Built like Documents on purpose:** `ContractCollection` / `ContractCollectionPolicy` / the people routes are the
   documents ones with other names (private | workspace, creator + invited viewer / editor, admins see every
