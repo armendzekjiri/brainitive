@@ -2771,3 +2771,11 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
   narrowed view); "Done here" counts done rows matching the other filters; the bar shows "N of M tasks".
 - Priorities and labels are per project: the dropdowns group them by slug / lower-case name across projects. List
   tasks have neither (a priority or label filter hides them; "No priority" matches them). My Day ignores the filters.
+
+### Project keys generated from a name are unique per workspace (v1.55.1)
+- `Project::freeKey()`: a project created without a key takes the first four letters of its name, plus a letter when
+  that key is taken in the workspace (WEBS, WEBSA, WEBSB …; trashed projects count, the unique index does too).
+  Before, the key was derived blindly, so two names that started alike failed on `projects_workspace_id_key_unique`.
+  That is what made PHPUnit fail at random on GitHub (`ProjectFactory` gives random two-word names: "quos …" twice
+  in one workspace) — `ClientPortalAccessTest` locally, `LiveChannelsTest` on PR #179. A random failure in CI is a
+  cause to find, not a job to re-run.
