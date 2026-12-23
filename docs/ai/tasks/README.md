@@ -43,6 +43,7 @@ The chosen design; note alternatives if the choice isn't obvious.
 
 | Plan | Status |
 |---|---|
+| [Release v1.56.1: the Docker image builds again (redis extension pinned)](./release-v1.56.1.md) | in progress |
 | [Contracts & warranties: what is running, when it ends, reminders you design](./feat-contracts.md) | done |
 | [Tools: a user-level page; first tool, one-time secret links encrypted in the browser](./feat-tools.md) | done |
 | [Dashboard with widgets, saved filters and a query language](./feat-dashboard.md) | done |

@@ -2874,6 +2874,52 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 
 
 
+### A service worker and an HTTP login do not mix (v1.56.1)
+- A browser shows its login dialog (basic auth) only for page loads it makes itself. A page load that a service
+  worker answers with `fetch(event.request)` gets no dialog: without a saved login the request fails, and
+  `public/sw.js` said "You're offline" — on dev (basic auth in nginx) after every browser restart, with no way to
+  log in except clearing the site's data.
+- Now the worker asks again without credentials when a page load fails; a 401 with a `Basic` / `Digest` /
+  `Negotiate` / `NTLM` challenge makes it step aside (`httpLogin`): it answers that one load with a page that reloads
+  itself and leaves page loads alone until it is restarted. The app's own 401 (`Bearer`, or no challenge) is not that.
+- A browser that already runs the **old** worker cannot fetch the new `sw.js` without a login either: clear the
+  site's data once (DevTools → Application → Clear site data), or use a private window.
+- Tests: `tests/js/service-worker.test.mjs` runs `sw.js` in a fake worker scope (`node --test tests/js/*.test.mjs`,
+  part of the Frontend job since this release — the secret links' crypto tests were never run in CI before).
+  Playwright cannot show the dialog: it answers or cancels HTTP logins itself.
+
+### Security updates come in through a release branch, not through Dependabot's pull requests (v1.56.1)
+- Dependabot opens its pull requests against `main`; merging one deploys to production without the dev stage, 18 of
+  them 18 times. Apply them on the release branch instead (`composer update`, `npm audit fix` in `.`,
+  `excalidraw-build`, `browser-extension`, `realtime`, `docs-site`); Dependabot closes its pull requests when `main`
+  has the versions.
+- `composer update` refuses to resolve while a required package has an advisory (Composer 2.9 blocks insecure
+  versions): `laravel/mcp ^0.7` blocked everything. `COMPOSER_NO_SECURITY_BLOCKING=1` for the run that updates the
+  rest; then the package itself (0.7 → 1.4 needed no code change; the MCP tests pass).
+- `npm audit fix` cannot raise an exact pin or an override: `realtime` pins `ws`, `docs-site` overrides `vite`,
+  and `browser-extension` needs an override for `domutils` (wxt → linkedom → htmlparser2 asks for 3.x).
+- `excalidraw-build` changes mean rebuilding and committing `public/js/excalidraw-dist/`.
+
+### Since Laravel 12.7x `e()` is not plain escaping while an email renders (v1.56.1)
+- `e()` now goes through `EncodedHtmlString`, and the Markdown mail renderer installs its own encoder for the
+  time a mail is rendered: backslashes doubled, `[` `]` escaped, undone again on the rendered text. Text we turn
+  into entities ourselves (`BrandedMail::htmlText()`: `\` → `&#92;`, so an HTML block keeps it) was doubled first
+  and never undone: `C:\share` arrived as `C:\\share` in quoted comments and replies. `htmlText()` uses
+  `htmlspecialchars()` now. Inside mail views and helpers, do not use `e()` for text you post-process.
+- The same update changed what Scramble infers: `docs/api/openapi.json` was regenerated (`composer openapi`); 203
+  operations and 228 schemas before and after, nine refinements (a `maxItems`, a pagination description).
+
+### The Docker image pins the redis extension (v1.56.1)
+- The v1.56.0 image did not build: `configure: error: Cannot find php_phpser_api.h`. `install-php-extensions redis`
+  takes the newest phpredis from PECL (6.4.0 since December 2026), and the `install-php-extensions` inside our
+  digest-pinned base image (2.12.6) answers "yes" to its new `phpser` question. The day before it "worked" only
+  because that layer came from the build cache; adding poppler / tesseract to the same `RUN` rebuilt it.
+- Pinning the base image by digest pins nothing that is downloaded during the build. Now `redis-6.3.0`; raise it
+  together with the base image, and check with
+  `docker run --rm <base image> install-php-extensions redis-<version>`.
+- Production is not Docker: a failed image build fails the **Release** workflow, not **Deploy**. The tag and the
+  GitHub Release of that version exist all the same; the image gets its version tags only from a new version.
+
 ### The sidebar's middle scrolls as one on short windows (v1.56.0)
 - The main list grew to 17 rows (Dashboard, Filters, Documents, Contracts, Tools). It does not shrink, so on a
   720px-high window the project's part (boards, "Add content") had no height left — four backlinks e2e journeys

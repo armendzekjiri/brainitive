@@ -50,6 +50,8 @@ jobs:
       # the realtime server for live co-editing (BRAI-54): token + persistence hooks
       - name: Realtime server tests
         run: npm --prefix realtime ci --no-audit --no-fund && npm --prefix realtime test
+      - name: Browser-side unit tests (secret links' encryption, service worker)
+        run: node --test tests/js/*.test.mjs
       - name: Build
         run: npm run build
       # PHPUnit renders Inertia pages, which need the Vite manifest
