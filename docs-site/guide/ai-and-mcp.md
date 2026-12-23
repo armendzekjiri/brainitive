@@ -51,8 +51,8 @@ clicking **Create** twice never creates issues twice.
 ## Connect Claude, ChatGPT and other assistants (MCP)
 
 Brainitive has a built-in MCP server, so AI assistants that support MCP connectors can read and update your workspace:
-search, read and write docs, create and update issues, comment, plan sprints and releases, edit Gantt plans, manage task lists and
-look at your calendar.
+search, read and write docs, create and update issues, comment, plan sprints and releases, edit Gantt plans, manage task lists,
+look at your calendar, find and file the documents of your archive, and keep your contracts and warranties.
 
 1. In your AI app, add a new custom connector (MCP server).
 2. Use your Brainitive address followed by `/mcp`, for example `https://brainitive.example.com/mcp`.

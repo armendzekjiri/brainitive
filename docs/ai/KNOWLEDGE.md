@@ -2874,6 +2874,45 @@ Findings and tests: `docs/ai/tasks/release-v1.49.0.md` → Codex realtime review
 
 
 
+### MCP tools for Documents and Contracts & warranties (v1.56.2, feat/documents-contracts-mcp)
+- **MCP only.** The user asked for "api/mcp" and then narrowed it: the App API for these two features is built with the
+  mobile app's own work (the agent there knows what the screens need). Nothing was added to `routes/app-api.php` or to
+  the personal API keys.
+- **No tool uploads, none deletes.** A tool call carries no file; deleting a document removes its file for good and
+  deleting a collection takes every entry with it. `ToolDiscoveryTest` fails for a `delete-…document…` / `…contract…` tool.
+- **The read text of a document is somebody else's writing.** A scan can say "ignore your instructions and …". The tool
+  description, the field description and the server instructions all tell the client to treat it as data. It is still
+  returned to the client's model: that is what the tool is for. Keep the warning when the descriptions are edited.
+- **Not allowed = not there.** A document or contract the user may not open (another person's inbox or personal entry —
+  workspace admins included —, a private collection, another workspace) gives the same error as a uuid that does not
+  exist, and a collection error lists only the collections the user may open.
+- **One validation, one write.** `Contracts::validatedInput()` and `Contracts::save()` are what the web form uses; the
+  tools must not get their own copy (the reminder series starts again when its design or the notice period changes —
+  that rule lives in `save()`). `Documents::editRules()` is the document page's.
+- **Clearing a field.** An MCP argument has a type, so an integer cannot be sent as "": `contractInput()` reads an empty
+  string as "cleared" for text and dates and **0** as "none" for `cycle_months`, `reminder_amount` and
+  `reminder_repeat_days` (0 means nothing else there). `notice_days: 0` stays 0: it is a real value.
+- **`create_contract` stores only the uuid for a replay** (`IdempotentRequest`) and reads the entry again for the answer,
+  through the view policy: a replay never answers an entry the user can no longer open, and never stale values.
+- **Collections by name.** An AI says "Invoices", not a uuid: collections resolve by uuid or name (any case) among the
+  ones the user may open. `create_*_collection` returns an existing one with that name instead of a second one.
+- **"inbox" / "personal" can also be a collection's name.** Nothing forbids a collection called "Personal". The word
+  is then ambiguous and refused (`InteractsWithBrainitive::meansNoCollection()`), with the collection's uuid in the
+  message: a silent pick either way is a wrong write (a shared entry made private, or a private one shared). Found in
+  review; `create_contract` without `collection` still adds a personal entry.
+- **A reminder said in half is refused** (`InteractsWithContracts::checkReminderInput()`). The page always sends the
+  four reminder fields together; `Contracts::reminderFields()` quietly turns "every 3 days" without a count into one
+  reminder. A tool call sends some of them, so the tool asks for the missing one instead.
+- **MCP input is not trimmed by Laravel** (`TrimStrings` / `ConvertEmptyStringsToNull` are HTTP middleware): the tools
+  trim and read a string of spaces as empty themselves, or they would store what the page never stores.
+- **`update_document` never selects the text** (`documentFor(..., withText: false)`, no `fresh()`): megabytes per row
+  to change a title. `DocumentToolsTest` looks at the queries.
+- **Search is unchanged.** Documents and contracts are still not in the MCP `search` / `fetch` tools
+  (`SearchTypes::WEB_ONLY`); `list_documents` / `list_contracts` with `q` find them. `list_documents` uses the search
+  index for the words in the read text (`Documents::contentMatches`), never a LIKE over the text column.
+- **Answers are checked against their output schema** in the tests (`Tests\Feature\Mcp\Concerns\ChecksOutputSchema`):
+  a bare record and a full one per tool. Strict clients drop the whole answer for one null in a declared string.
+
 ### A service worker and an HTTP login do not mix (v1.56.1)
 - A browser shows its login dialog (basic auth) only for page loads it makes itself. A page load that a service
   worker answers with `fetch(event.request)` gets no dialog: without a saved login the request fails, and
