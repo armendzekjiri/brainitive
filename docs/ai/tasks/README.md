@@ -43,6 +43,7 @@ The chosen design; note alternatives if the choice isn't obvious.
 
 | Plan | Status |
 |---|---|
+| [Dashboard with widgets, saved filters and a query language](./feat-dashboard.md) | done |
 | [Release v1.56.0: Documents, the paperless archive](./release-v1.56.0.md) | in progress |
 | [Documents: a paperless archive with collections, tags and searchable scans](./feat-documents.md) | done |
 | [Docker: uploaded icons 404 because storage:link fails as www-data (GitHub #153)](./fix-docker-storage-link.md) | done |

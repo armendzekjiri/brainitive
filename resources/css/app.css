@@ -869,11 +869,31 @@ html {
   --viz-series-1: #2a78d6;
   --viz-reference: #8a8983;
   --viz-grid: hsl(var(--border));
+  /* dashboard charts (v1.56.0): text inks, and the eight categorical slots in their fixed, validated order
+     (blue, orange, aqua, yellow, magenta, green, violet, red) — never reordered, never a ninth */
+  --viz-ink: hsl(var(--foreground));
+  --viz-ink-muted: hsl(var(--muted-foreground));
+  --viz-cat-1: #257de0;
+  --viz-cat-2: #f47230;
+  --viz-cat-3: #00b894;
+  --viz-cat-4: #f2a600;
+  --viz-cat-5: #ee7fac;
+  --viz-cat-6: #008a17;
+  --viz-cat-7: #6a4ce2;
+  --viz-cat-8: #ec4647;
 }
 .dark .viz-root {
   --viz-surface: hsl(var(--card));
   --viz-series-1: #3987e5;
   --viz-reference: #8f8e88;
+  --viz-cat-1: #338ced;
+  --viz-cat-2: #e76624;
+  --viz-cat-3: #00a888;
+  --viz-cat-4: #d28e05;
+  --viz-cat-5: #e24d8b;
+  --viz-cat-6: #0aac23;
+  --viz-cat-7: #9887ef;
+  --viz-cat-8: #eb6263;
 }
 
 /* Read-only rich text (public release notes, shared docs). The typography plugin isn't

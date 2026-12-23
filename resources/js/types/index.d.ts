@@ -2124,7 +2124,7 @@ export interface WebhookDelivery {
 
 // ── Customisable sidebar (BRAI-106) ─────────────────────────────────────────
 /** Top-level sidebar entries a user may hide (Home and Inbox are always shown). */
-export type SidebarNavKey = 'my_work' | 'captures' | 'timesheet' | 'billing' | 'insights' | 'calendar' | 'booking_pages' | 'bookmarks' | 'snippets' | 'documents';
+export type SidebarNavKey = 'my_work' | 'captures' | 'timesheet' | 'billing' | 'insights' | 'calendar' | 'booking_pages' | 'bookmarks' | 'snippets' | 'documents' | 'dashboard' | 'filters';
 /** Project groups in the sidebar; health / workload / releases are single rows (BRAI-286). */
 export type SidebarGroupKey = 'health' | 'workload' | 'releases' | 'boards' | 'lists' | 'plans' | 'helpdesks' | 'lead_forms' | 'pages' | 'whiteboards' | 'folders';
 /** What can be pinned; "page" covers pages, whiteboards and folders. */
@@ -2980,6 +2980,122 @@ export interface OfflineSnapshotRecord<T = unknown> {
 
 /** A content type of the search index (`search_entries.type`). */
 export type SearchType = 'item' | 'comment' | 'page' | 'ticket' | 'plan' | 'task' | 'snippet' | 'bookmark' | 'capture' | 'attachment' | 'ticket_attachment' | 'document';
+
+/* ── Filters and the dashboard (v1.56.0) ──────────────────────────────────── */
+
+/** The filter language as the builder and the editor know it (FilterFields::forFrontend). */
+export interface FilterLanguage {
+    fields: { key: string; label: string; type: FilterFieldType; ops: FilterOp[]; sortable: boolean }[];
+    functions: { key: string; label: string; help: string; types: FilterFieldType[] }[];
+    categories: { key: string; label: string }[];
+}
+
+export type FilterFieldType =
+    | 'project' | 'board' | 'status' | 'category' | 'type' | 'priority' | 'user' | 'label' | 'sprint' | 'release' | 'issue' | 'text' | 'number' | 'date' | 'datetime';
+
+export type FilterOp = '=' | '!=' | '<' | '<=' | '>' | '>=' | '~' | '!~' | 'in' | 'not in' | 'empty' | 'not empty';
+
+/** A query the builder can show: plain conditions joined by only AND or only OR. */
+export interface FilterBuilderState {
+    match: 'all' | 'any';
+    clauses: { field: string; op: FilterOp; values: string[] }[];
+    order: { field: string; dir: 'asc' | 'desc' }[];
+}
+
+export type IssueStatusCategory = 'todo' | 'in_progress' | 'done';
+
+/** An issue as a row of a filter result or a dashboard list. */
+export interface IssueRow {
+    id: number;
+    key: string;
+    title: string;
+    url: string | null;
+    project: { key: string; name: string; color: string | null } | null;
+    status: { name: string; category: IssueStatusCategory } | null;
+    type: { name: string; color: string | null } | null;
+    priority: { name: string; color: string | null } | null;
+    assignee: { id: number; name: string } | null;
+    points: number | null;
+    due_date: string | null;
+    updated_at: string | null;
+}
+
+export interface SavedFilterSummary {
+    uuid: string;
+    name: string;
+    query: string;
+    visibility: 'private' | 'workspace';
+    mine: boolean;
+    owner: { id: number; name: string } | null;
+    can: { update: boolean };
+}
+
+/** auto = as tall as its content; the others are fixed heights whose content scrolls. */
+export type DashboardWidgetHeight = 'auto' | 'sm' | 'md' | 'lg';
+
+export type DashboardSettingValue = string | number | null;
+
+export interface DashboardWidget {
+    id: string;
+    type: string;
+    /** Width: 3 to 12 of the grid's 12 columns. */
+    cols: number;
+    height: DashboardWidgetHeight;
+    /** The person's own title; null = the catalog's. */
+    title: string | null;
+    settings: Record<string, DashboardSettingValue>;
+}
+
+export interface DashboardSettingField {
+    name: string;
+    type: 'project' | 'board' | 'filter' | 'number' | 'select' | 'text' | 'textarea';
+    label: string;
+    optional?: boolean;
+    empty?: string;
+    min?: number;
+    max?: number;
+    default?: string | number;
+    options?: Record<string, string>;
+    help?: string;
+}
+
+export interface DashboardCatalogEntry {
+    type: string;
+    title: string;
+    group: string;
+    icon: string;
+    /** The width it starts with, in columns. */
+    cols: number;
+    description: string;
+    settings: DashboardSettingField[];
+}
+
+export interface DashboardListItem {
+    title: string;
+    url?: string | null;
+    key?: string | null;
+    subtitle?: string | null;
+    meta?: string | null;
+    color?: string | null;
+    badge?: string | null;
+    tone?: 'danger' | null;
+    date?: string | null;
+    at?: string | null;
+    status?: { name: string; category: IssueStatusCategory } | null;
+    priority?: { name: string; color: string | null } | null;
+}
+
+/** What a widget shows (WidgetData): one renderer per kind. */
+export type DashboardPayload =
+    | { kind: 'list'; items: DashboardListItem[]; total?: number; empty?: string; more?: { label: string; url: string } | null }
+    | { kind: 'stat'; value: number; label: string; url?: string | null }
+    | { kind: 'bars'; bars: { label: string; value: number; color?: string | null; url?: string | null }[]; total: number; unit?: string; chart?: 'bars' | 'columns' | 'doughnut'; semantic?: boolean; headline?: boolean; more?: { label: string; url: string } | null }
+    | { kind: 'lines'; labels: string[]; series: { name: string; role: 'series' | 'reference'; values: (number | null)[] }[]; summary?: string }
+    | { kind: 'progress'; done: number; total: number; unit: string; label: string; sub?: string | null; url?: string | null }
+    | { kind: 'note'; text: string }
+    | { kind: 'links'; links: { label: string; url: string }[] }
+    | { kind: 'setup'; message: string }
+    | { kind: 'error'; message: string };
 
 /* ── Documents (v1.56.0): the paperless archive ───────────────────────────── */
 
