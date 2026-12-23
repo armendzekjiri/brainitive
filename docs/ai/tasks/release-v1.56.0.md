@@ -22,8 +22,14 @@ key). The Docker image gains `poppler-utils` and `tesseract-ocr` (+ eng, deu).
 
 ## Reviews
 
-- Documents, Dashboard + Filters, Contracts: php-reviewer, frontend-reviewer, database-reviewer; findings fixed
-  (KNOWLEDGE has what was learned). Tools: the same three, run by its author; findings fixed.
+- Documents, Dashboard + Filters: php-reviewer, frontend-reviewer, database-reviewer; findings fixed (KNOWLEDGE has
+  what was learned). Contracts & warranties: php-reviewer (backend and database lane) and frontend-reviewer on the
+  reworked shape; one High (a reminder lost after its settings were changed) and the Mediums fixed. Tools: the three
+  reviewers, run by its author; findings fixed.
+- Left open on purpose (reviewers' design questions, the maintainer decides): the renewal period of a contract is
+  its billing cycle (a 12-month contract paid monthly renews monthly here); an entry created inside its reminder
+  window gets the latest reminder of the series at once; focus is not returned to the row when a dialog closes (as
+  in every controlled dialog of the app).
 - **Security review (Troni Security / Codex): not run for any of it.** Its Brainitive connector was not signed in
   and there are no cards. Tools (browser cryptography, a public route), Documents (private files) and the filter
   language (user text → SQL) are the parts it should look at before this reaches `main`.

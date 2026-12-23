@@ -116,7 +116,10 @@ Tick **Remind me** and decide how the reminders come:
 > The warranty for “Bosch dishwasher” ends on 14 Mar 2028.
 
 - Reminders go to the person who added the entry, in the morning of their own time zone, one at a time. A series says
-  which one it is ("Reminder 2 of 5").
+  which one it is ("Reminder 2 of 5"). If that person has left the workspace or can no longer open the entry, the
+  owner of its collection is reminded instead.
+- The first reminder can be up to 36 months (156 weeks, 1095 days) before. When you change a reminder after one was
+  sent, the new one counts as a new series and reminds again.
 - They arrive in the [inbox](./notifications), and as a push notification or an email if you turned those on for
   **Reminders & due dates** in your profile.
 - **Stop reminding me** – open the entry (the reminder links to it) and click **Stop reminding me**. That stops the
