@@ -100,12 +100,16 @@ final class BrandedMail
      * Plain text as one HTML fragment that Markdown never parses: escaped, line breaks kept as <br />
      * (no blank line can end the surrounding HTML block early) and backslashes as entities (the secured
      * Markdown encoding would otherwise turn "\\" into "\" after rendering).
+     *
+     * Escaped with htmlspecialchars(), not e(): since Laravel 12.7x e() goes through the mail renderer's own
+     * encoding while an email is rendered (backslashes doubled, brackets escaped), which is undone afterwards
+     * for plain text but not for the entities made here — "C:\share" arrived as "C:\\share".
      */
     public static function htmlText(string $text): string
     {
         $text = trim(preg_replace("/\R{3,}/u", "\n\n", $text) ?? $text);
 
-        return str_replace('\\', '&#92;', nl2br(e($text), false));
+        return str_replace('\\', '&#92;', nl2br(htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), false));
     }
 
     /** Stored, sanitised rich text for a raw mail block: only backslashes become entities (see htmlText()). */

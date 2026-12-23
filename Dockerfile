@@ -41,7 +41,10 @@ FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:81ba601edfb650d1df63f54dafdedc0
 # from the realtime stage above (the same pinned node:22-bookworm-slim)
 COPY --from=realtime /usr/local/bin/node /usr/local/bin/node
 
-RUN install-php-extensions pdo_mysql pdo_pgsql redis gmp bcmath intl zip gd exif pcntl \
+# redis is pinned: the base image is pinned by digest, and so is the install-php-extensions inside it (2.12.6),
+# which cannot build phpredis 6.4.0 (it answers "yes" to the new phpser serializer, whose header is not there).
+# Raise the version together with the base image.
+RUN install-php-extensions pdo_mysql pdo_pgsql redis-6.3.0 gmp bcmath intl zip gd exif pcntl \
     && apt-get update && apt-get install -y --no-install-recommends libcap2-bin \
         poppler-utils tesseract-ocr tesseract-ocr-eng tesseract-ocr-deu \
     && setcap CAP_NET_BIND_SERVICE=+eip /usr/local/bin/frankenphp \
